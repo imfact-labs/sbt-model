@@ -1,0 +1,60 @@
+package cmds
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+
+	csteps "github.com/imfact-labs/currency-model/app/runtime/steps"
+	"github.com/imfact-labs/mitum2/launch"
+	"github.com/imfact-labs/mitum2/util"
+	"github.com/imfact-labs/mitum2/util/encoder"
+	"github.com/imfact-labs/mitum2/util/logging"
+	"github.com/imfact-labs/mitum2/util/ps"
+	"github.com/imfact-labs/sbt-model/runtime/steps"
+	"github.com/rs/zerolog"
+)
+
+type BaseCommand struct {
+	Encoder  encoder.Encoder   `kong:"-"`
+	Encoders *encoder.Encoders `kong:"-"`
+	Log      *zerolog.Logger   `kong:"-"`
+	Out      io.Writer         `kong:"-"`
+}
+
+func (cmd *BaseCommand) prepare(pctx context.Context) (context.Context, error) {
+	cmd.Out = os.Stdout
+	pps := ps.NewPS("cmd")
+
+	_ = pps.
+		AddOK(launch.PNameEncoder, csteps.PEncoder, nil)
+
+	_ = pps.POK(launch.PNameEncoder).
+		PostAddOK(launch.PNameAddHinters, steps.PAddHinters)
+
+	var log *logging.Logging
+	if err := util.LoadFromContextOK(pctx, launch.LoggingContextKey, &log); err != nil {
+		return pctx, err
+	}
+
+	cmd.Log = log.Log()
+
+	pctx, err := pps.Run(pctx) //revive:disable-line:modifies-parameter
+	if err != nil {
+		return pctx, err
+	}
+
+	if err := util.LoadFromContextOK(pctx, launch.EncodersContextKey, &cmd.Encoders); err != nil {
+		return pctx, err
+	}
+
+	cmd.Encoder = cmd.Encoders.JSON()
+
+	return pctx, nil
+}
+
+func (cmd *BaseCommand) print(f string, a ...interface{}) {
+	_, _ = fmt.Fprintf(cmd.Out, f, a...)
+	_, _ = fmt.Fprintln(cmd.Out)
+}
