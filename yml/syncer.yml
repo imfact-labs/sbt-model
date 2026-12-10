@@ -1,0 +1,44 @@
+address: "${N4_ADR}"
+privatekey: "${N4_PRV}"
+network_id: "${NETWORK_ID}"
+network:
+  bind: 0.0.0.0:4324
+  publish: "${N4_PUBLISH}"
+  tls_insecure: true
+storage:
+  base: ./multi/mitum-data4
+sync_sources:
+  - type: sync-source-node
+    address: "${N0_ADR}"
+    publickey: "${N0_PUB}"
+    publish: "${N0_PUBLISH}"
+    tls_insecure: true
+  - type: sync-source-node
+    address: "${N1_ADR}"
+    publickey: "${N1_PUB}"
+    publish: "${N1_PUBLISH}"
+    tls_insecure: true
+  - type: sync-source-node
+    address: "${N2_ADR}"
+    publickey: "${N2_PUB}"
+    publish: "${N2_PUBLISH}"
+    tls_insecure: true
+  - type: sync-source-node
+    address: "${N3_ADR}"
+    publickey: "${N3_PUB}"
+    publish: "${N3_PUBLISH}"
+    tls_insecure: true
+digest:
+  network:
+    bind: http://0.0.0.0:54324
+    url: http://localhost:54324
+  database:
+    uri: mongodb://127.0.0.1:27017/mc-4?replicaSet=mitum
+  conn_info:
+    - "${N0_PUBLISH}#tls_insecure"
+    - "${N1_PUBLISH}#tls_insecure"
+    - "${N2_PUBLISH}#tls_insecure"
+    - "${N3_PUBLISH}#tls_insecure"
+parameters:
+  isaac:
+    threshold: "${ISAAC_THRESHOLD}"

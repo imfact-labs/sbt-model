@@ -1,0 +1,39 @@
+address: "${N3_ADR}"
+privatekey: "${N3_PRV}"
+network_id: "${NETWORK_ID}"
+network:
+  bind: 0.0.0.0:4323
+  publish: "${N3_PUBLISH}"
+  tls_insecure: true
+storage:
+  base: ./multi/mitum-data3
+sync_sources:
+  - type: sync-source-node
+    address: "${N0_ADR}"
+    publickey: "${N0_PUB}"
+    publish: "${N0_PUBLISH}"
+    tls_insecure: true
+  - type: sync-source-node
+    address: "${N1_ADR}"
+    publickey: "${N1_PUB}"
+    publish: "${N1_PUBLISH}"
+    tls_insecure: true
+  - type: sync-source-node
+    address: "${N2_ADR}"
+    publickey: "${N2_PUB}"
+    publish: "${N2_PUBLISH}"
+    tls_insecure: true
+digest:
+  network:
+    bind: http://0.0.0.0:54323
+    url: http://localhost:54323
+  database:
+    uri: mongodb://127.0.0.1:27017/mc-3?replicaSet=mitum
+parameters:
+  isaac:
+    threshold: "${ISAAC_THRESHOLD}"
+    interval_broadcast_ballot: "${INTERVAL_BROADCAST_BALLOT}"
+    wait_preparing_init_ballot: "${WAIT_PREPARING_INIT_BALLOT}"
+    wait_preparing_next_round_init_ballot: "${WAIT_PREPARING_NEXT_ROUND_INIT_BALLOT}"
+    ballot_stuck_wait: "${BALLOT_STUCK_WAIT}"
+    ballot_stuck_resolve_after: "${BALLOT_STUCK_RESOLVE_AFTER}"

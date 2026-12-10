@@ -1,0 +1,23 @@
+address: "${N0_ADR}"
+privatekey: "${N0_PRV}"
+network_id: "${NETWORK_ID}"
+network:
+  bind: 0.0.0.0:4320
+  tls_insecure: true
+storage:
+  base: ./mitum-data
+digest:
+  network:
+    bind: http://0.0.0.0:54320
+    url: http://localhost:54320
+  database:
+    uri: mongodb://127.0.0.1:27017/mc?replicaSet=mitum
+parameters:
+  misc:
+    max_message_size: 3000000
+    object_cache_size: 3000000
+  isaac:
+    threshold: "100"
+    interval_broadcast_ballot: 1.5s
+    wait_preparing_init_ballot: 3s
+    wait_preparing_next_round_init_ballot: 3s
