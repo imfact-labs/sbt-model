@@ -1,6 +1,8 @@
 package types
 
 import (
+	"fmt"
+
 	"github.com/imfact-labs/mitum2/base"
 	"github.com/imfact-labs/mitum2/util"
 	"github.com/imfact-labs/mitum2/util/hint"
@@ -22,6 +24,17 @@ func (s ProposalStatus) IsValid([]byte) error {
 	return nil
 }
 func (s ProposalStatus) Bytes() []byte { return []byte{byte(s)} }
+
+func (s ProposalStatus) String() string {
+	switch s {
+	case ProposalStatusPending:
+		return "Pending"
+	case ProposalStatusAccepted:
+		return "Accepted"
+	default:
+		return fmt.Sprintf("ProposalStatus(%d)", s)
+	}
+}
 
 // MintProposal is immutable issuance data awaiting the receiver's acceptance.
 type MintProposal struct {

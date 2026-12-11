@@ -56,7 +56,7 @@ func HandleMintProposal(hd *apic.Handlers, w http.ResponseWriter, r *http.Reques
 		if e != nil {
 			return nil, e
 		}
-		return hd.Encoder().Marshal(apic.NewBaseHal(*p, apic.NewHalLink(h, nil)))
+		return hd.Encoder().Marshal(apic.NewBaseHal(newMintProposalResponse(*p), apic.NewHalLink(h, nil)))
 	})
 	if err != nil {
 		apic.HTTP2HandleError(w, err)
@@ -136,6 +136,19 @@ type SBTResponse struct {
 	BurnAuth string        `json:"burn_auth"`
 }
 
+// MintProposalResponse is the public API representation of a pending or
+// accepted SBT issuance proposal.
+type MintProposalResponse struct {
+	Hint     string        `json:"_hint"`
+	ID       uint64        `json:"id"`
+	Issuer   string        `json:"issuer"`
+	Receiver string        `json:"receiver"`
+	Hash     types.SBTHash `json:"hash"`
+	URI      types.URI     `json:"uri"`
+	BurnAuth string        `json:"burn_auth"`
+	Status   string        `json:"status"`
+}
+
 func newSBTResponse(sbt types.SBT) SBTResponse {
 	return SBTResponse{
 		Hint:     sbt.Hint().String(),
@@ -146,6 +159,19 @@ func newSBTResponse(sbt types.SBT) SBTResponse {
 		Hash:     sbt.SBTHash(),
 		URI:      sbt.URI(),
 		BurnAuth: sbt.BurnAuth().String(),
+	}
+}
+
+func newMintProposalResponse(proposal types.MintProposal) MintProposalResponse {
+	return MintProposalResponse{
+		Hint:     proposal.Hint().String(),
+		ID:       proposal.ID(),
+		Issuer:   proposal.Issuer().String(),
+		Receiver: proposal.Receiver().String(),
+		Hash:     proposal.SBTHash(),
+		URI:      proposal.URI(),
+		BurnAuth: proposal.BurnAuth().String(),
+		Status:   proposal.Status().String(),
 	}
 }
 
@@ -193,9 +219,62 @@ func buildSBTCollectionHal(hd *apic.Handlers, contract string, design types.Desi
 		return nil, err
 	}
 
-	hal := apic.NewBaseHal(design, apic.NewHalLink(h, nil))
+	designResponse, err := newDesignResponse(design)
+	if err != nil {
+		return nil, err
+	}
+
+	hal := apic.NewBaseHal(designResponse, apic.NewHalLink(h, nil))
 
 	return hal, nil
+}
+
+// DesignResponse is the public API representation of an SBT collection.
+type DesignResponse struct {
+	Hint     string         `json:"_hint"`
+	Contract string         `json:"contract"`
+	Creator  string         `json:"creator"`
+	Active   bool           `json:"active"`
+	Count    uint64         `json:"count"`
+	Policy   PolicyResponse `json:"policy"`
+}
+
+// PolicyResponse is the public API representation of a collection policy.
+type PolicyResponse struct {
+	Hint         string   `json:"_hint"`
+	Name         string   `json:"name"`
+	URI          string   `json:"uri"`
+	IssuanceMode string   `json:"issuance_mode"`
+	Whitelist    []string `json:"minter_whitelist"`
+}
+
+func newDesignResponse(design types.Design) (DesignResponse, error) {
+	policy, ok := design.Policy().(types.CollectionPolicy)
+	if !ok {
+		return DesignResponse{}, util.ErrInvalid.Errorf(
+			"expected %T, not %T", types.CollectionPolicy{}, design.Policy())
+	}
+
+	whitelist := policy.Whitelist()
+	responseWhitelist := make([]string, len(whitelist))
+	for i := range whitelist {
+		responseWhitelist[i] = whitelist[i].String()
+	}
+
+	return DesignResponse{
+		Hint:     design.Hint().String(),
+		Contract: design.Contract().String(),
+		Creator:  design.Creator().String(),
+		Active:   design.Active(),
+		Count:    design.Count(),
+		Policy: PolicyResponse{
+			Hint:         policy.Hint().String(),
+			Name:         policy.Name().String(),
+			URI:          policy.URI().String(),
+			IssuanceMode: policy.IssuanceMode().String(),
+			Whitelist:    responseWhitelist,
+		},
+	}, nil
 }
 
 func HandleSBTs(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
@@ -320,8 +399,8 @@ func buildSBTsHal(
 	var nextoffset string
 
 	if len(vas) > 0 {
-		va := vas[len(vas)-1].Interface().(types.SBT)
-		nextoffset = strconv.FormatUint(va.ID(), 10)
+		va := vas[len(vas)-1].Interface().(SBTResponse)
+		nextoffset = strconv.FormatUint(va.ID, 10)
 	}
 
 	if len(nextoffset) > 0 {

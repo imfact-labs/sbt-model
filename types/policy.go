@@ -2,6 +2,7 @@ package types
 
 import (
 	"bytes"
+	"fmt"
 	"regexp"
 	"sort"
 
@@ -69,6 +70,17 @@ func (m IssuanceMode) IsValid([]byte) error {
 
 func (m IssuanceMode) Bytes() []byte {
 	return []byte{byte(m)}
+}
+
+func (m IssuanceMode) String() string {
+	switch m {
+	case IssuanceModeDirect:
+		return "Direct"
+	case IssuanceModeReceiverConsent:
+		return "ReceiverConsent"
+	default:
+		return fmt.Sprintf("IssuanceMode(%d)", m)
+	}
 }
 
 var CollectionPolicyHint = hint.MustNewHint("mitum-sbt-collection-policy-v0.0.1")
