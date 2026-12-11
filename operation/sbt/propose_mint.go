@@ -3,6 +3,7 @@ package sbt
 import (
 	"github.com/imfact-labs/currency-model/common"
 	"github.com/imfact-labs/currency-model/operation/extras"
+	"github.com/imfact-labs/currency-model/types"
 	ctypes "github.com/imfact-labs/currency-model/types"
 	"github.com/imfact-labs/mitum2/base"
 	"github.com/imfact-labs/mitum2/util"
@@ -27,84 +28,93 @@ func NewProposeMintFact(token []byte, sender base.Address, items []ProposeMintIt
 	f.SetHash(f.GenerateHash())
 	return f
 }
-func (f ProposeMintFact) IsValid(b []byte) error {
-	if err := util.CheckIsValiders(nil, false, f.BaseHinter, f.sender, f.currency); err != nil {
+func (fact ProposeMintFact) IsValid(b []byte) error {
+	if err := util.CheckIsValiders(nil, false, fact.BaseHinter, fact.sender, fact.currency); err != nil {
 		return common.ErrFactInvalid.Wrap(err)
 	}
-	if len(f.items) < 1 || len(f.items) > MaxMintItems {
-		return common.ErrFactInvalid.Errorf("invalid propose-mint item count, %d", len(f.items))
+	if len(fact.items) < 1 || len(fact.items) > MaxMintItems {
+		return common.ErrFactInvalid.Errorf("invalid propose-mint item count, %d", len(fact.items))
 	}
-	for _, i := range f.items {
+	for _, i := range fact.items {
 		if err := i.IsValid(nil); err != nil {
 			return common.ErrFactInvalid.Wrap(err)
 		}
 	}
-	return common.IsValidOperationFact(f, b)
+	return common.IsValidOperationFact(fact, b)
 }
 
-func (f ProposeMintFact) Hash() util.Hash {
-	return f.BaseFact.Hash()
+func (fact ProposeMintFact) Hash() util.Hash {
+	return fact.BaseFact.Hash()
 }
 
-func (f ProposeMintFact) GenerateHash() util.Hash {
-	return valuehash.NewSHA256(f.Bytes())
+func (fact ProposeMintFact) GenerateHash() util.Hash {
+	return valuehash.NewSHA256(fact.Bytes())
 }
 
-func (f ProposeMintFact) Bytes() []byte {
-	bs := make([][]byte, len(f.items))
-	for i := range f.items {
-		bs[i] = f.items[i].Bytes()
+func (fact ProposeMintFact) Bytes() []byte {
+	bs := make([][]byte, len(fact.items))
+	for i := range fact.items {
+		bs[i] = fact.items[i].Bytes()
 	}
-	return util.ConcatBytesSlice(f.Token(), f.sender.Bytes(), f.currency.Bytes(), util.ConcatBytesSlice(bs...))
+	return util.ConcatBytesSlice(fact.Token(), fact.sender.Bytes(), fact.currency.Bytes(), util.ConcatBytesSlice(bs...))
 }
-func (f ProposeMintFact) Token() base.Token {
-	return f.BaseFact.Token()
-}
-
-func (f ProposeMintFact) Sender() base.Address {
-	return f.sender
+func (fact ProposeMintFact) Token() base.Token {
+	return fact.BaseFact.Token()
 }
 
-func (f ProposeMintFact) Items() []ProposeMintItem {
-	return f.items
+func (fact ProposeMintFact) Sender() base.Address {
+	return fact.sender
 }
 
-func (f ProposeMintFact) Currency() ctypes.CurrencyID {
-	return f.currency
+func (fact ProposeMintFact) Items() []ProposeMintItem {
+	return fact.items
 }
 
-func (f ProposeMintFact) Addresses() ([]base.Address, error) {
-	return []base.Address{f.sender}, nil
+func (fact ProposeMintFact) Currency() ctypes.CurrencyID {
+	return fact.currency
 }
 
-func (f ProposeMintFact) FeeBase() (ctypes.CurrencyID, int, int, bool) {
-	return f.currency, len(f.items), len(f.Bytes()), extras.HasItem
+func (fact ProposeMintFact) Addresses() ([]base.Address, error) {
+	return []base.Address{fact.sender}, nil
 }
 
-func (f ProposeMintFact) FeePayer() base.Address {
-	return f.sender
+func (fact ProposeMintFact) FeeBase() (ctypes.CurrencyID, int, int, bool) {
+	return fact.currency, len(fact.items), len(fact.Bytes()), extras.HasItem
 }
 
-func (f ProposeMintFact) FactUser() base.Address {
-	return f.sender
+func (fact ProposeMintFact) FeePayer() base.Address {
+	return fact.sender
 }
 
-func (f ProposeMintFact) Signer() base.Address {
-	return f.sender
+func (fact ProposeMintFact) FactUser() base.Address {
+	return fact.sender
 }
 
-func (f ProposeMintFact) ActiveContract() []base.Address {
-	a := make([]base.Address, len(f.items))
-	for i := range f.items {
-		a[i] = f.items[i].Contract()
+func (fact ProposeMintFact) Signer() base.Address {
+	return fact.sender
+}
+
+func (fact ProposeMintFact) ActiveContract() []base.Address {
+	a := make([]base.Address, len(fact.items))
+	for i := range fact.items {
+		a[i] = fact.items[i].Contract()
 	}
 	return a
 }
 
-func (f ProposeMintFact) DupKey() (map[ctypes.DuplicationKeyType][]string, error) {
-	r := map[ctypes.DuplicationKeyType][]string{}
-	for _, i := range f.items {
-		r[extras.DuplicationKeyTypeContractStatus] = append(r[extras.DuplicationKeyTypeContractStatus], i.Contract().String())
+func (fact ProposeMintFact) DupKey() (map[ctypes.DuplicationKeyType][]string, error) {
+	r := make(map[types.DuplicationKeyType][]string)
+
+	dupSet := make(map[string]struct{}, len(fact.items))
+	for _, item := range fact.items {
+		_, found := dupSet[item.contract.String()]
+		if !found {
+			r[extras.DuplicationKeyTypeContractStatus] = append(
+				r[extras.DuplicationKeyTypeContractStatus],
+				item.contract.String(),
+			)
+			dupSet[item.contract.String()] = struct{}{}
+		}
 	}
 	return r, nil
 }

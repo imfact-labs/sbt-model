@@ -1,7 +1,6 @@
 package sbt
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/imfact-labs/currency-model/common"
@@ -11,7 +10,6 @@ import (
 	"github.com/imfact-labs/mitum2/util"
 	"github.com/imfact-labs/mitum2/util/hint"
 	"github.com/imfact-labs/mitum2/util/valuehash"
-	"github.com/imfact-labs/sbt-model/operation/processor"
 	"github.com/pkg/errors"
 )
 
@@ -162,9 +160,17 @@ func (fact AcceptIssuanceFact) ActiveContract() []base.Address {
 
 func (fact AcceptIssuanceFact) DupKey() (map[types.DuplicationKeyType][]string, error) {
 	r := make(map[types.DuplicationKeyType][]string)
+
+	dupSet := make(map[string]struct{}, len(fact.items))
 	for _, item := range fact.items {
-		r[processor.DuplicationTypeContractSBT] = append(
-			r[processor.DuplicationTypeContractSBT], fmt.Sprintf("%s:%v", item.contract.String(), item.mintProposalIdx))
+		_, found := dupSet[item.contract.String()]
+		if !found {
+			r[extras.DuplicationKeyTypeContractStatus] = append(
+				r[extras.DuplicationKeyTypeContractStatus],
+				item.contract.String(),
+			)
+			dupSet[item.contract.String()] = struct{}{}
+		}
 	}
 
 	return r, nil
