@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/imfact-labs/currency-model/common"
 	cstate "github.com/imfact-labs/currency-model/state"
 	cestate "github.com/imfact-labs/currency-model/state/extension"
 	ctypes "github.com/imfact-labs/currency-model/types"
@@ -49,47 +50,104 @@ func (op ProposeMint) Process(
 }
 
 func (opp *ProposeMintProcessor) PreProcess(
-	ctx context.Context, op base.Operation, get base.GetStateFunc,
+	ctx context.Context, op base.Operation, getStateFunc base.GetStateFunc,
 ) (context.Context, base.OperationProcessReasonError, error) {
 	f, ok := op.Fact().(ProposeMintFact)
 	if !ok {
-		return ctx, base.NewBaseOperationProcessReasonError("expected ProposeMintFact"), nil
+		return ctx, base.NewBaseOperationProcessReasonError(
+			"%v",
+			common.ErrMPreProcess.
+				Wrap(common.ErrMTypeMismatch).
+				Errorf("expected %T, not %T", ProposeMintFact{}, op.Fact()),
+		), nil
 	}
 
 	if err := f.IsValid(nil); err != nil {
-		return ctx, base.NewBaseOperationProcessReasonError("%v", err), nil
+		return ctx, base.NewBaseOperationProcessReasonError(
+			"%v",
+			common.ErrMPreProcess.Errorf("%v", err),
+		), nil
 	}
 
 	for _, item := range f.items {
-		st, err := cstate.ExistsState(state.SBTStateKey(item.Contract(), state.CollectionKey), "design", get)
+		if _, _, _, cErr := cstate.ExistsCAccount(
+			item.receiver, "receiver", true, false, getStateFunc); cErr != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMCAccountNA).
+					Errorf("%v: receiver %v is contract account", cErr, item.Receiver())), nil
+		}
 
+		st, err := cstate.ExistsState(state.SBTStateKey(item.Contract(), state.CollectionKey), "design", getStateFunc)
 		if err != nil {
 			return ctx, base.NewBaseOperationProcessReasonError(
-				"collection not found: %v", err,
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMServiceNF).
+					Errorf("sbt service state for contract account, %v: %v", item.Contract(), err),
 			), nil
 		}
 
 		d, err := state.StateCollectionValue(st)
+		if err != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMStateInvalid).
+					Errorf("sbt service state value for contract account, %v: %v", item.Contract(), err),
+			), nil
+		}
 
-		if err != nil || !d.Active() {
-			return ctx, base.NewBaseOperationProcessReasonError("inactive collection"), nil
+		if !d.Active() {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMServiceNF).
+					Errorf("sbt service in contract account %v has already been deactivated", item.Contract()),
+			), nil
 		}
 
 		policy, ok := d.Policy().(types.CollectionPolicy)
-		if !ok || policy.IssuanceMode() != types.IssuanceModeReceiverConsent {
+		if !ok {
 			return ctx, base.NewBaseOperationProcessReasonError(
-				"collection does not require receiver consent",
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMTypeMismatch).
+					Errorf("expected %T, not %T", types.CollectionPolicy{}, d.Policy()),
 			), nil
 		}
-		_, cs, aerr, cerr := cstate.ExistsCAccount(item.Contract(), "contract", true, true, get)
 
-		if aerr != nil || cerr != nil {
-			return ctx, base.NewBaseOperationProcessReasonError("contract account not available"), nil
+		if policy.IssuanceMode() != types.IssuanceModeReceiverConsent {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMValueInvalid).
+					Errorf("collection %v does not require receiver-consent issuance", item.Contract()),
+			), nil
+		}
+
+		_, cs, aErr, cErr := cstate.ExistsCAccount(item.Contract(), "contract", true, true, getStateFunc)
+		if aErr != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.Errorf("%v", aErr),
+			), nil
+		} else if cErr != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.Errorf("%v", cErr),
+			), nil
 		}
 
 		ca, err := cestate.LoadCAStateValue(cs)
 		if err != nil {
-			return ctx, base.NewBaseOperationProcessReasonError("invalid contract account"), nil
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMStateInvalid).
+					Errorf("contract account state value, %v: %v", item.Contract(), err),
+			), nil
 		}
 
 		allowed := ca.Owner().Equal(f.Sender())
@@ -99,7 +157,12 @@ func (opp *ProposeMintProcessor) PreProcess(
 		}
 
 		if !allowed {
-			return ctx, base.NewBaseOperationProcessReasonError("sender is not a minter"), nil
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMAccountNAth).
+					Errorf("sender %v is neither the owner nor in the minter whitelist of contract account %v", f.Sender(), item.Contract()),
+			), nil
 		}
 
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/imfact-labs/currency-model/common"
 	cstate "github.com/imfact-labs/currency-model/state"
 	ctypes "github.com/imfact-labs/currency-model/types"
 	"github.com/imfact-labs/mitum2/base"
@@ -30,32 +31,81 @@ func NewBurnSBTProcessor() ctypes.GetNewProcessor {
 func (p *BurnSBTProcessor) PreProcess(ctx context.Context, op base.Operation, get base.GetStateFunc) (context.Context, base.OperationProcessReasonError, error) {
 	f, ok := op.Fact().(BurnSBTFact)
 	if !ok {
-		return ctx, base.NewBaseOperationProcessReasonError("expected BurnSBTFact"), nil
+		return ctx, base.NewBaseOperationProcessReasonError(
+			"%v",
+			common.ErrMPreProcess.
+				Wrap(common.ErrMTypeMismatch).
+				Errorf("expected %T, not %T", BurnSBTFact{}, op.Fact()),
+		), nil
 	}
-	if e := f.IsValid(nil); e != nil {
-		return ctx, base.NewBaseOperationProcessReasonError("%v", e), nil
+
+	if err := f.IsValid(nil); err != nil {
+		return ctx, base.NewBaseOperationProcessReasonError(
+			"%v",
+			common.ErrMPreProcess.Errorf("%v", err),
+		), nil
 	}
+
 	for _, i := range f.items {
-		st, e := cstate.ExistsState(state.SBTStateKey(i.contract, state.CollectionKey), "collection", get)
-		if e != nil {
-			return ctx, base.NewBaseOperationProcessReasonError("collection not found"), nil
+		st, err := cstate.ExistsState(state.SBTStateKey(i.contract, state.CollectionKey), "collection", get)
+		if err != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMServiceNF).
+					Errorf("sbt service state for contract account, %v: %v", i.contract, err),
+			), nil
 		}
-		d, e := state.StateCollectionValue(st)
-		if e != nil {
-			return ctx, base.NewBaseOperationProcessReasonError("invalid collection"), nil
+
+		d, err := state.StateCollectionValue(st)
+		if err != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMStateInvalid).
+					Errorf("sbt service state value for contract account, %v: %v", i.contract, err),
+			), nil
 		}
+
 		policy, ok := d.Policy().(types.CollectionPolicy)
 		if !ok || policy.IssuanceMode() == types.IssuanceModeInvalid {
-			return ctx, base.NewBaseOperationProcessReasonError("invalid issuance mode"), nil
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMValueInvalid).
+					Errorf("invalid issuance mode, contract %v", i.contract),
+			), nil
 		}
-		st, e = cstate.ExistsState(state.StateKeySBT(i.contract, i.sbtIdx), "sbt", get)
-		if e != nil {
-			return ctx, base.NewBaseOperationProcessReasonError("sbt not found"), nil
+
+		st, err = cstate.ExistsState(state.StateKeySBT(i.contract, i.sbtIdx), "sbt", get)
+		if err != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMStateNF).
+					Errorf("sbt, %v in contract account %v: %v", i.sbtIdx, i.contract, err),
+			), nil
 		}
-		s, e := state.StateSBTValue(st)
-		if e != nil || !s.Active() {
-			return ctx, base.NewBaseOperationProcessReasonError("inactive sbt"), nil
+
+		s, err := state.StateSBTValue(st)
+		if err != nil {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMStateInvalid).
+					Errorf("sbt, %v in contract account %v: %v", i.sbtIdx, i.contract, err),
+			), nil
 		}
+
+		if !s.Active() {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMValueInvalid).
+					Errorf("inactive sbt, %v in contract account %v", s.ID(), i.contract),
+			), nil
+		}
+
 		issuer := f.sender.Equal(s.Issuer())
 		owner := f.sender.Equal(s.Owner())
 		allowed := false
@@ -70,10 +120,15 @@ func (p *BurnSBTProcessor) PreProcess(ctx context.Context, op base.Operation, ge
 			allowed = false
 		}
 		if !allowed {
-			return ctx, base.NewBaseOperationProcessReasonError("sender, %v, is not authorized to burn sbt, %v. BurnAuth is %v", f.sender, s.ID(), s.BurnAuth()), nil
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMAccountNAth).
+					Errorf("sender, %v, is not authorized to burn sbt, %v. BurnAuth is %v", f.sender, s.ID(), s.BurnAuth()),
+			), nil
 		}
-
 	}
+
 	return ctx, nil, nil
 }
 
