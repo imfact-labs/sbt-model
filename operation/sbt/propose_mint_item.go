@@ -29,6 +29,11 @@ func (it ProposeMintItem) IsValid([]byte) error {
 	if it.receiver.Equal(it.contract) {
 		return common.ErrSelfTarget.Wrap(errors.Errorf("receiver is contract account"))
 	}
+
+	if it.uri == "" {
+		return util.ErrInvalid.Errorf("empty uri")
+	}
+
 	return util.CheckIsValiders(nil, false, it.BaseHinter, it.contract, it.receiver, it.hash, it.uri, it.burnAuth)
 }
 func (it ProposeMintItem) Contract() base.Address   { return it.contract }

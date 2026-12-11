@@ -57,6 +57,10 @@ func (it MintItem) IsValid([]byte) error {
 		return common.ErrSelfTarget.Wrap(errors.Errorf("receiver %v is same with contract account", it.receiver))
 	}
 
+	if it.uri == "" {
+		return util.ErrInvalid.Errorf("empty uri")
+	}
+
 	return util.CheckIsValiders(
 		nil,
 		false,

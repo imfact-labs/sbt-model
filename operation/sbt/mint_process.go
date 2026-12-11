@@ -212,7 +212,6 @@ func (opp *MintProcessor) PreProcess(
 						Errorf("collection %v requires receiver-consent issuance; use propose-mint", item.Contract())), nil
 			}
 
-			whitelist := policy.Whitelist()
 			_, cSt, aErr, cErr := cstate.ExistsCAccount(
 				item.Contract(), "contract", true, true, getStateFunc)
 			if aErr != nil {
@@ -234,20 +233,14 @@ func (opp *MintProcessor) PreProcess(
 					common.ErrMPreProcess.
 						Errorf("%v", err)), nil
 			}
-			if !ca.Owner().Equal(fact.Sender()) {
-				for i := range whitelist {
-					if whitelist[i].Equal(fact.Sender()) {
-						break
-					}
-					if i == len(whitelist)-1 {
-						return ctx, base.NewBaseOperationProcessReasonError(
-							"%v",
-							common.ErrMPreProcess.Wrap(common.ErrMAccountNAth).
-								Errorf(
-									"sender %v is neither the owner nor in the minter whitelist of contract account %v",
-									fact.Sender(), item.Contract())), nil
-					}
-				}
+			allowed := ca.Owner().Equal(fact.Sender())
+
+			for _, a := range policy.Whitelist() {
+				allowed = allowed || a.Equal(fact.Sender())
+			}
+
+			if !allowed {
+				return ctx, base.NewBaseOperationProcessReasonError("sender is not a minter"), nil
 			}
 
 			st, err = cstate.ExistsState(state.SBTStateKey(item.contract, state.LastIDXKey), "collection index", getStateFunc)

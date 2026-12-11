@@ -39,6 +39,10 @@ func NewMintProposal(id uint64, issuer, receiver base.Address, hash SBTHash, uri
 	return MintProposal{BaseHinter: hint.NewBaseHinter(MintProposalHint), id: id, issuer: issuer, receiver: receiver, hash: hash, uri: uri, burnAuth: burnAuth, status: status}
 }
 func (p MintProposal) IsValid([]byte) error {
+	if p.uri == "" {
+		return util.ErrInvalid.Errorf("empty uri")
+	}
+
 	return util.CheckIsValiders(nil, false, p.BaseHinter, p.issuer, p.receiver, p.hash, p.uri, p.burnAuth, p.status)
 }
 func (p MintProposal) Bytes() []byte {
