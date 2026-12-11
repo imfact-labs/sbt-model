@@ -100,9 +100,9 @@ func (cmd *RegisterModelCommand) parseFlags() error {
 	whitelist := []base.Address{}
 	if white != nil {
 		whitelist = append(whitelist, white)
-	} else {
-		cmd.whitelist = whitelist
 	}
+
+	cmd.whitelist = whitelist
 
 	return nil
 }
