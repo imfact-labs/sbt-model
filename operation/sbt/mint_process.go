@@ -80,7 +80,7 @@ func (ipp *MintItemProcessor) Process(
 
 	// Direct issuance has no acceptance phase; the minted SBT is immediately active.
 	n := types.NewSBT(
-		ipp.idx, true, ipp.sender, ipp.item.Receiver(), ipp.item.SBTHash(),
+		ipp.idx, types.SBTStatusActive, ipp.sender, ipp.item.Receiver(), ipp.item.SBTHash(),
 		ipp.item.URI(), ipp.item.burnAuth,
 	)
 	if err := n.IsValid(nil); err != nil {

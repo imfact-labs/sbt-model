@@ -11,11 +11,13 @@ import (
 	"github.com/imfact-labs/mitum2/util"
 	"github.com/imfact-labs/sbt-model/digest"
 	"github.com/imfact-labs/sbt-model/types"
+	"github.com/pkg/errors"
 )
 
 var (
 	HandlerPathSBTCollection = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}`
 	HandlerPathSBT           = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}`
+	HandlerPathSBTHistory    = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}/history`
 	HandlerPathSBTs          = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbts`
 	HandlerPathMintProposal  = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/mintproposal/{mint_proposal_idx:[0-9]+}`
 )
@@ -27,6 +29,8 @@ func SetHandlers(hd *apic.Handlers) {
 	_ = hd.SetHandler(HandlerPathSBTs, HandleSBTs, true, get, get).
 		Methods(http.MethodOptions, "GET")
 	_ = hd.SetHandler(HandlerPathSBT, HandleSBT, true, get, get).
+		Methods(http.MethodOptions, "GET")
+	_ = hd.SetHandler(HandlerPathSBTHistory, HandleSBTHistory, true, get, get).
 		Methods(http.MethodOptions, "GET")
 	_ = hd.SetHandler(HandlerPathMintProposal, HandleMintProposal, true, get, get).
 		Methods(http.MethodOptions, "GET")
@@ -128,7 +132,7 @@ func buildSBTHal(hd *apic.Handlers, contract string, sbt types.SBT) (apic.Hal, e
 type SBTResponse struct {
 	Hint     string        `json:"_hint"`
 	ID       uint64        `json:"sbt_idx"`
-	Active   bool          `json:"active"`
+	Status   string        `json:"status"`
 	Issuer   string        `json:"issuer"`
 	Owner    string        `json:"owner"`
 	Hash     types.SBTHash `json:"hash"`
@@ -153,7 +157,7 @@ func newSBTResponse(sbt types.SBT) SBTResponse {
 	return SBTResponse{
 		Hint:     sbt.Hint().String(),
 		ID:       sbt.ID(),
-		Active:   sbt.Active(),
+		Status:   sbt.Status().String(),
 		Issuer:   sbt.Issuer().String(),
 		Owner:    sbt.Owner().String(),
 		Hash:     sbt.SBTHash(),
@@ -406,6 +410,178 @@ func buildSBTsHal(
 	if len(nextoffset) > 0 {
 		next := baseSelf
 		next = apic.AddQueryValue(next, apic.StringOffsetQuery(nextoffset))
+
+		if reverse {
+			next = apic.AddQueryValue(next, apic.StringBoolQuery("reverse", reverse))
+		}
+
+		hal = hal.AddLink("next", apic.NewHalLink(next, nil))
+	}
+
+	hal = hal.AddLink(
+		"reverse",
+		apic.NewHalLink(
+			apic.AddQueryValue(baseSelf, apic.StringBoolQuery("reverse", !reverse)),
+			nil,
+		),
+	)
+
+	return hal, nil
+}
+
+type SBTHistoryItem struct {
+	SBT    SBTResponse `json:"sbt"`
+	Height int64       `json:"height"`
+}
+
+func HandleSBTHistory(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	limit := apic.ParseLimitQuery(r.URL.Query().Get("limit"))
+	offset := apic.ParseStringQuery(r.URL.Query().Get("offset"))
+	reverse := apic.ParseBoolQuery(r.URL.Query().Get("reverse"))
+
+	cacheKey := apic.CacheKey(
+		r.URL.Path, apic.StringOffsetQuery(offset),
+		apic.StringBoolQuery("reverse", reverse),
+	)
+
+	contract, err, status := apic.ParseRequest(w, r, "contract")
+	if err != nil {
+		apic.HTTP2ProblemWithError(w, err, status)
+		return
+	}
+
+	sbtIdx, err, status := apic.ParseRequest(w, r, "sbt_idx")
+	if err != nil {
+		apic.HTTP2ProblemWithError(w, err, status)
+		return
+	}
+
+	v, err, shared := hd.RG().Do(cacheKey, func() (interface{}, error) {
+		i, filled, err := handleSBTHistoryInGroup(hd, contract, sbtIdx, offset, reverse, limit)
+
+		return []interface{}{i, filled}, err
+	})
+
+	if err != nil {
+		hd.Log().Err(err).Str("contract", contract).Str("sbt_idx", sbtIdx).Msg("failed to get sbt history")
+		apic.HTTP2HandleError(w, err)
+
+		return
+	}
+
+	var b []byte
+	var filled bool
+	{
+		l := v.([]interface{})
+		b = l[0].([]byte)
+		filled = l[1].(bool)
+	}
+
+	apic.HTTP2WriteHalBytes(hd.Encoder(), w, b, http.StatusOK)
+
+	if !shared {
+		expire := hd.ExpireNotFilled()
+		if len(offset) > 0 && filled {
+			expire = time.Minute
+		}
+
+		apic.HTTP2WriteCache(w, cacheKey, expire)
+	}
+}
+
+func handleSBTHistoryInGroup(
+	hd *apic.Handlers,
+	contract, sbtIdx string,
+	offset string,
+	reverse bool,
+	l int64,
+) ([]byte, bool, error) {
+	var limit int64
+	if l < 0 {
+		limit = hd.ItemsLimiter("service-sbts")
+	} else {
+		limit = l
+	}
+
+	var vas []apic.Hal
+	if err := digest.SBTHistoryBySBTIdx(
+		hd.Database(), contract, sbtIdx, reverse, offset, limit,
+		func(sbt *types.SBT, height int64) (bool, error) {
+			h, err := hd.CombineURL(HandlerPathSBT, "contract", contract, "sbt_idx", strconv.FormatUint(sbt.ID(), 10))
+			if err != nil {
+				return false, err
+			}
+			hal := apic.NewBaseHal(
+				SBTHistoryItem{
+					SBT:    newSBTResponse(*sbt),
+					Height: height,
+				},
+				apic.NewHalLink(h, nil),
+			)
+			vas = append(vas, hal)
+
+			return true, nil
+		},
+	); err != nil {
+		return nil, false, util.ErrNotFound.WithMessage(err, "sbt history by contract %s, sbt_idx %s", contract, sbtIdx)
+	} else if len(vas) < 1 {
+		return nil, false, util.ErrNotFound.Errorf("sbt history by contract %s, sbt_idx %s", contract, sbtIdx)
+	}
+
+	i, err := buildSBTHistoryHal(hd, contract, sbtIdx, vas, offset, reverse)
+	if err != nil {
+		return nil, false, err
+	}
+
+	b, err := hd.Encoder().Marshal(i)
+	return b, int64(len(vas)) == limit, err
+}
+
+func buildSBTHistoryHal(
+	hd *apic.Handlers,
+	contract, sbtIdx string,
+	vas []apic.Hal,
+	offset string,
+	reverse bool,
+) (apic.Hal, error) {
+	baseSelf, err := hd.CombineURL(
+		HandlerPathSBTHistory,
+		"contract", contract,
+		"sbt_idx", sbtIdx,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	self := baseSelf
+	if len(offset) > 0 {
+		self = apic.AddQueryValue(baseSelf, apic.StringOffsetQuery(offset))
+	}
+	if reverse {
+		self = apic.AddQueryValue(baseSelf, apic.StringBoolQuery("reverse", reverse))
+	}
+
+	var hal apic.Hal = apic.NewBaseHal(vas, apic.NewHalLink(self, nil))
+
+	h, err := hd.CombineURL(HandlerPathSBTCollection, "contract", contract)
+	if err != nil {
+		return nil, err
+	}
+	hal = hal.AddLink("collection", apic.NewHalLink(h, nil))
+
+	var nextOffset string
+	if len(vas) > 0 {
+		va, ok := vas[len(vas)-1].Interface().(SBTHistoryItem)
+		if !ok {
+			return nil, errors.Errorf("failed to build sbt history hal")
+		}
+		nextOffset = strconv.FormatInt(va.Height, 10)
+	}
+
+	if len(nextOffset) > 0 {
+		next := baseSelf
+		next = apic.AddQueryValue(next, apic.StringOffsetQuery(nextOffset))
 
 		if reverse {
 			next = apic.AddQueryValue(next, apic.StringBoolQuery("reverse", reverse))

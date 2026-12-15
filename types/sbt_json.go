@@ -10,7 +10,7 @@ import (
 type SBTJSONMarshaler struct {
 	hint.BaseHinter
 	ID       uint64       `json:"sbt_idx"`
-	Active   bool         `json:"active"`
+	Status   SBTStatus    `json:"status"`
 	Issuer   base.Address `json:"issuer"`
 	Owner    base.Address `json:"owner"`
 	Hash     SBTHash      `json:"hash"`
@@ -22,7 +22,7 @@ func (s SBT) MarshalJSON() ([]byte, error) {
 	return util.MarshalJSON(SBTJSONMarshaler{
 		BaseHinter: s.BaseHinter,
 		ID:         s.id,
-		Active:     s.active,
+		Status:     s.status,
 		Issuer:     s.issuer,
 		Owner:      s.owner,
 		Hash:       s.hash,
@@ -34,7 +34,7 @@ func (s SBT) MarshalJSON() ([]byte, error) {
 type SBTJSONUnmarshaler struct {
 	Hint     hint.Hint `json:"_hint"`
 	ID       uint64    `json:"sbt_idx"`
-	Active   bool      `json:"active"`
+	Status   SBTStatus `json:"status"`
 	Issuer   string    `json:"issuer"`
 	Owner    string    `json:"owner"`
 	Hash     string    `json:"hash"`
@@ -50,5 +50,5 @@ func (s *SBT) DecodeJSON(b []byte, enc encoder.Encoder) error {
 		return e.Wrap(err)
 	}
 
-	return s.unpack(enc, u.Hint, u.ID, u.Active, u.Issuer, u.Owner, u.Hash, u.URI, u.BurnAuth)
+	return s.unpack(enc, u.Hint, u.ID, u.Status, u.Issuer, u.Owner, u.Hash, u.URI, u.BurnAuth)
 }

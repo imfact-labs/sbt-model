@@ -97,12 +97,12 @@ func (p *BurnSBTProcessor) PreProcess(ctx context.Context, op base.Operation, ge
 			), nil
 		}
 
-		if !s.Active() {
+		if s.Status() == types.SBTStatusBurned {
 			return ctx, base.NewBaseOperationProcessReasonError(
 				"%v",
 				common.ErrMPreProcess.
 					Wrap(common.ErrMValueInvalid).
-					Errorf("inactive sbt, %v in contract account %v", s.ID(), i.contract),
+					Errorf("already burned sbt, %v in contract account %v", s.ID(), i.contract),
 			), nil
 		}
 
@@ -144,7 +144,7 @@ func (p *BurnSBTProcessor) Process(_ context.Context, op base.Operation, get bas
 		if e != nil {
 			return nil, base.NewBaseOperationProcessReasonError("invalid sbt"), nil
 		}
-		burned := types.NewSBT(s.ID(), false, s.Issuer(), s.Owner(), s.SBTHash(), s.URI(), s.BurnAuth())
+		burned := types.NewSBT(s.ID(), types.SBTStatusBurned, s.Issuer(), s.Owner(), s.SBTHash(), s.URI(), s.BurnAuth())
 		out = append(out, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(burned)))
 	}
 	return out, nil, nil

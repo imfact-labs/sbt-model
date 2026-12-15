@@ -86,14 +86,50 @@ func (hs SBTHash) String() string {
 	return string(hs)
 }
 
-var SBTHint = hint.MustNewHint("mitum-sbt-sbt-v0.0.1")
+type SBTStatus uint8
 
-var MaxCreators = 10
+const (
+	SBTStatusInvalid SBTStatus = iota
+	SBTStatusActive
+	SBTStatusSuspended
+	SBTStatusRevoked
+	SBTStatusBurned
+)
+
+func (s SBTStatus) IsValid([]byte) error {
+	switch s {
+	case SBTStatusActive, SBTStatusSuspended, SBTStatusRevoked, SBTStatusBurned:
+		return nil
+	default:
+		return util.ErrInvalid.Errorf("invalid sbt status, %d", s)
+	}
+}
+
+func (s SBTStatus) Bytes() []byte {
+	return []byte{byte(s)}
+}
+
+func (s SBTStatus) String() string {
+	switch s {
+	case SBTStatusActive:
+		return "Active"
+	case SBTStatusSuspended:
+		return "Suspended"
+	case SBTStatusRevoked:
+		return "Revoked"
+	case SBTStatusBurned:
+		return "Burned"
+	default:
+		return fmt.Sprintf("SBTStatus(%d)", s)
+	}
+}
+
+var SBTHint = hint.MustNewHint("mitum-sbt-sbt-v0.0.1")
 
 type SBT struct {
 	hint.BaseHinter
 	id       uint64
-	active   bool
+	status   SBTStatus
 	issuer   base.Address
 	owner    base.Address
 	hash     SBTHash
@@ -103,7 +139,7 @@ type SBT struct {
 
 func NewSBT(
 	id uint64,
-	active bool,
+	status SBTStatus,
 	issuer base.Address,
 	owner base.Address,
 	hash SBTHash,
@@ -113,7 +149,7 @@ func NewSBT(
 	return SBT{
 		BaseHinter: hint.NewBaseHinter(SBTHint),
 		id:         id,
-		active:     active,
+		status:     status,
 		issuer:     issuer,
 		owner:      owner,
 		hash:       hash,
@@ -125,6 +161,7 @@ func NewSBT(
 func (s SBT) IsValid([]byte) error {
 	if err := util.CheckIsValiders(nil, false,
 		s.issuer,
+		s.status,
 		s.owner,
 		s.hash,
 		s.uri,
@@ -141,17 +178,9 @@ func (s SBT) IsValid([]byte) error {
 }
 
 func (s SBT) Bytes() []byte {
-	ba := make([]byte, 1)
-
-	if s.active {
-		ba[0] = 1
-	} else {
-		ba[0] = 0
-	}
-
 	return util.ConcatBytesSlice(
 		util.Uint64ToBytes(s.id),
-		ba,
+		s.status.Bytes(),
 		s.issuer.Bytes(),
 		s.owner.Bytes(),
 		s.hash.Bytes(),
@@ -164,8 +193,8 @@ func (s SBT) ID() uint64 {
 	return s.id
 }
 
-func (s SBT) Active() bool {
-	return s.active
+func (s SBT) Status() SBTStatus {
+	return s.status
 }
 
 func (s SBT) Issuer() base.Address {
@@ -197,7 +226,7 @@ func (s SBT) Equal(cn SBT) bool {
 		return false
 	}
 
-	if s.Active() != cn.Active() {
+	if s.Status() != cn.Status() {
 		return false
 	}
 

@@ -122,7 +122,7 @@ func (ipp *AcceptIssuanceItemProcessor) Process(
 	if err != nil {
 		return nil, err
 	}
-	n := types.NewSBT(id, true, nv.Issuer(), nv.Receiver(), nv.SBTHash(), nv.URI(), nv.BurnAuth())
+	n := types.NewSBT(id, types.SBTStatusActive, nv.Issuer(), nv.Receiver(), nv.SBTHash(), nv.URI(), nv.BurnAuth())
 
 	if err := n.IsValid(nil); err != nil {
 		return nil, errors.Errorf("invalid sbt, %v: %v", n.ID(), err)

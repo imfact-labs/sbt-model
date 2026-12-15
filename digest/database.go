@@ -11,6 +11,7 @@ import (
 	"github.com/imfact-labs/mitum2/util"
 	"github.com/imfact-labs/sbt-model/state"
 	"github.com/imfact-labs/sbt-model/types"
+	"github.com/pkg/errors"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -22,6 +23,8 @@ var (
 	DefaultColNameSBTOperator   = "digest_sbtoperator"
 	DefaultColNameMintProposal  = "digest_sbt_mint_proposal"
 )
+
+const maxLimit int64 = 10
 
 func MintProposal(st *cdigest.Database, contract, idx string) (*types.MintProposal, error) {
 	i, err := strconv.ParseUint(idx, 10, 64)
@@ -190,4 +193,86 @@ func SBTsByCollection(
 			return callback(*sbt, st)
 		},
 	)
+}
+
+func SBTHistoryBySBTIdx(
+	st *cdigest.Database,
+	contract,
+	sbtIdx string,
+	reverse bool,
+	offset string,
+	limit int64,
+	callback func(*types.SBT, int64) (bool, error),
+) error {
+	i, err := strconv.ParseUint(sbtIdx, 10, 64)
+	if err != nil {
+		return err
+	}
+
+	filter, err := buildSBTHistoryFilterBySBTIdx(contract, i, offset, reverse)
+	if err != nil {
+		return err
+	}
+
+	sr := 1
+	if reverse {
+		sr = -1
+	}
+
+	opt := options.Find().SetSort(
+		cutil.NewBSONFilter("height", sr).D(),
+	)
+
+	switch {
+	case limit <= 0:
+	case limit > maxLimit:
+		opt = opt.SetLimit(maxLimit)
+	default:
+		opt = opt.SetLimit(limit)
+	}
+
+	return st.MongoClient().Find(
+		context.Background(),
+		DefaultColNameSBT,
+		filter,
+		func(cursor *mongo.Cursor) (bool, error) {
+			sta, err := cdigest.LoadState(cursor.Decode, st.Encoders())
+			if err != nil {
+				return false, err
+			}
+			sbt, err := state.StateSBTValue(sta)
+			if err != nil {
+				return false, err
+			}
+			return callback(sbt, sta.Height().Int64())
+		},
+		opt,
+	)
+}
+
+func buildSBTHistoryFilterBySBTIdx(contract string, sbtIdx uint64, offset string, reverse bool) (bson.D, error) {
+	filterA := bson.A{
+		bson.D{{Key: "contract", Value: contract}},
+		bson.D{{Key: "sbt_idx", Value: sbtIdx}},
+	}
+
+	if len(offset) > 0 {
+		index, err := strconv.ParseUint(offset, 10, 64)
+		if err != nil {
+			return nil, errors.Wrap(err, "invalid index of offset")
+		}
+		if !reverse {
+			filterA = append(filterA, bson.D{
+				{Key: "height", Value: bson.D{{Key: "$gt", Value: index}}},
+			})
+		} else {
+			filterA = append(filterA, bson.D{
+				{Key: "height", Value: bson.D{{Key: "$lt", Value: index}}},
+			})
+		}
+	}
+
+	return bson.D{
+		{Key: "$and", Value: filterA},
+	}, nil
 }

@@ -24,6 +24,12 @@ var AddedHinters = []encoder.DecodeDetail{
 	{Hint: sbt.AcceptIssuanceHint, Instance: sbt.AcceptIssuance{}},
 	{Hint: sbt.BurnSBTItemHint, Instance: sbt.BurnSBTItem{}},
 	{Hint: sbt.BurnSBTHint, Instance: sbt.BurnSBT{}},
+	{Hint: sbt.RevokeSBTItemHint, Instance: sbt.RevokeSBTItem{}},
+	{Hint: sbt.RevokeSBTHint, Instance: sbt.RevokeSBT{}},
+	{Hint: sbt.SuspendSBTItemHint, Instance: sbt.SuspendSBTItem{}},
+	{Hint: sbt.SuspendSBTHint, Instance: sbt.SuspendSBT{}},
+	{Hint: sbt.RestoreSBTItemHint, Instance: sbt.RestoreSBTItem{}},
+	{Hint: sbt.RestoreSBTHint, Instance: sbt.RestoreSBT{}},
 
 	{Hint: state.LastSBTIndexStateValueHint, Instance: state.LastSBTIndexStateValue{}},
 	{Hint: state.LastMintProposalIndexStateValueHint, Instance: state.LastMintProposalIndexStateValue{}},
@@ -39,4 +45,7 @@ var AddedSupportedHinters = []encoder.DecodeDetail{
 	{Hint: sbt.ProposeMintFactHint, Instance: sbt.ProposeMintFact{}},
 	{Hint: sbt.AcceptIssuanceFactHint, Instance: sbt.AcceptIssuanceFact{}},
 	{Hint: sbt.BurnSBTFactHint, Instance: sbt.BurnSBTFact{}},
+	{Hint: sbt.RevokeSBTFactHint, Instance: sbt.RevokeSBTFact{}},
+	{Hint: sbt.SuspendSBTFactHint, Instance: sbt.SuspendSBTFact{}},
+	{Hint: sbt.RestoreSBTFactHint, Instance: sbt.RestoreSBTFact{}},
 }

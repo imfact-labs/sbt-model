@@ -12,7 +12,7 @@ func (s SBT) MarshalBSON() ([]byte, error) {
 	return bsonenc.Marshal(bson.M{
 		"_hint":     s.Hint().String(),
 		"sbt_idx":   s.id,
-		"active":    s.active,
+		"status":    s.status,
 		"issuer":    s.issuer,
 		"owner":     s.owner,
 		"hash":      s.hash,
@@ -22,14 +22,14 @@ func (s SBT) MarshalBSON() ([]byte, error) {
 }
 
 type SBTBSONUnmarshaler struct {
-	Hint     string   `bson:"_hint"`
-	ID       uint64   `bson:"sbt_idx"`
-	Active   bool     `bson:"active"`
-	Issuer   string   `bson:"issuer"`
-	Owner    string   `bson:"owner"`
-	Hash     string   `bson:"hash"`
-	URI      string   `bson:"uri"`
-	BurnAuth BurnAuth `bson:"burn_auth"`
+	Hint     string    `bson:"_hint"`
+	ID       uint64    `bson:"sbt_idx"`
+	Status   SBTStatus `bson:"status"`
+	Issuer   string    `bson:"issuer"`
+	Owner    string    `bson:"owner"`
+	Hash     string    `bson:"hash"`
+	URI      string    `bson:"uri"`
+	BurnAuth BurnAuth  `bson:"burn_auth"`
 }
 
 func (s *SBT) DecodeBSON(b []byte, enc *bsonenc.Encoder) error {
@@ -45,5 +45,5 @@ func (s *SBT) DecodeBSON(b []byte, enc *bsonenc.Encoder) error {
 		return e.Wrap(err)
 	}
 
-	return s.unpack(enc, ht, u.ID, u.Active, u.Issuer, u.Owner, u.Hash, u.URI, u.BurnAuth)
+	return s.unpack(enc, ht, u.ID, u.Status, u.Issuer, u.Owner, u.Hash, u.URI, u.BurnAuth)
 }

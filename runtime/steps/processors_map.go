@@ -53,6 +53,9 @@ func POperationProcessorsMap(pctx context.Context) (context.Context, error) {
 		{sbt.ProposeMintHint, sbt.NewProposeMintProcessor()},
 		{sbt.AcceptIssuanceHint, sbt.NewAcceptIssuanceProcessor()},
 		{sbt.BurnSBTHint, sbt.NewBurnSBTProcessor()},
+		{sbt.RevokeSBTHint, sbt.NewRevokeSBTProcessor()},
+		{sbt.SuspendSBTHint, sbt.NewSuspendSBTProcessor()},
+		{sbt.RestoreSBTHint, sbt.NewRestoreSBTProcessor()},
 	}
 
 	for i := range processors {

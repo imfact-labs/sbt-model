@@ -10,7 +10,7 @@ func (s *SBT) unpack(
 	enc encoder.Encoder,
 	ht hint.Hint,
 	id uint64,
-	ac bool,
+	st SBTStatus,
 	is string,
 	ow string,
 	hs string,
@@ -18,7 +18,7 @@ func (s *SBT) unpack(
 	ba BurnAuth,
 ) error {
 	s.BaseHinter = hint.NewBaseHinter(ht)
-	s.active = ac
+	s.status = st
 	s.hash = SBTHash(hs)
 	s.uri = URI(uri)
 	s.burnAuth = ba
