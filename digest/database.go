@@ -276,3 +276,77 @@ func buildSBTHistoryFilterBySBTIdx(contract string, sbtIdx uint64, offset string
 		{Key: "$and", Value: filterA},
 	}, nil
 }
+
+func SBTsByOwner(
+	st *cdigest.Database,
+	contract, owner, offset string,
+	reverse bool,
+	limit int64,
+	callback func(sbt types.SBT, st base.State) (bool, error),
+) error {
+	sortDir := 1
+	cmpOp := "$gt"
+	if reverse {
+		sortDir = -1
+		cmpOp = "$lt"
+	}
+
+	match := bson.D{
+		{Key: "contract", Value: contract},
+		{Key: "owner", Value: owner},
+	}
+
+	if offset != "" {
+		offsetInt, err := strconv.ParseUint(offset, 10, 64)
+		if err != nil {
+			return common.ErrValueInvalid.Errorf("invalid offset value, %v: %v", offset, err)
+		}
+		match = append(match, bson.E{
+			Key:   "sbt_idx",
+			Value: bson.D{{Key: cmpOp, Value: offsetInt}},
+		})
+	}
+
+	pipeline := mongo.Pipeline{
+		bson.D{{Key: "$match", Value: match}},
+		bson.D{{Key: "$sort", Value: bson.D{
+			{Key: "sbt_idx", Value: sortDir},
+			{Key: "height", Value: -1},
+			{Key: "_id", Value: -1},
+		}}},
+		bson.D{{Key: "$group", Value: bson.D{
+			{Key: "_id", Value: "$sbt_idx"},
+			{Key: "doc", Value: bson.D{{Key: "$first", Value: "$$ROOT"}}},
+		}}},
+		bson.D{{Key: "$sort", Value: bson.D{
+			{Key: "_id", Value: sortDir},
+		}}},
+		bson.D{{Key: "$replaceRoot", Value: bson.D{
+			{Key: "newRoot", Value: "$doc"},
+		}}},
+		bson.D{{Key: "$sort", Value: bson.D{
+			{Key: "sbt_idx", Value: sortDir},
+		}}},
+	}
+
+	if limit > 0 {
+		pipeline = append(pipeline, bson.D{{Key: "$limit", Value: limit}})
+	}
+
+	return st.MongoClient().Aggregate(
+		context.Background(),
+		DefaultColNameSBT,
+		pipeline,
+		func(cursor *mongo.Cursor) (bool, error) {
+			sta, err := cdigest.LoadState(cursor.Decode, st.Encoders())
+			if err != nil {
+				return false, err
+			}
+			sbt, err := state.StateSBTValue(sta)
+			if err != nil {
+				return false, err
+			}
+			return callback(*sbt, sta)
+		},
+	)
+}
