@@ -6,6 +6,7 @@ import (
 
 	"github.com/imfact-labs/currency-model/common"
 	"github.com/imfact-labs/currency-model/operation/extras"
+	"github.com/imfact-labs/currency-model/types"
 	ctypes "github.com/imfact-labs/currency-model/types"
 	"github.com/imfact-labs/mitum2/base"
 	"github.com/imfact-labs/mitum2/util"
@@ -82,7 +83,21 @@ func (f RevokeSBTFact) ActiveContract() []base.Address {
 	return a
 }
 func (f RevokeSBTFact) DupKey() (map[ctypes.DuplicationKeyType][]string, error) {
-	return map[ctypes.DuplicationKeyType][]string{}, nil
+	r := make(map[types.DuplicationKeyType][]string)
+
+	dupSet := make(map[string]struct{}, len(f.items))
+	for _, item := range f.items {
+		_, found := dupSet[item.contract.String()]
+		if !found {
+			r[extras.DuplicationKeyTypeContractStatus] = append(
+				r[extras.DuplicationKeyTypeContractStatus],
+				item.contract.String(),
+			)
+			dupSet[item.contract.String()] = struct{}{}
+		}
+	}
+
+	return r, nil
 }
 
 type RevokeSBT struct{ extras.ExtendedOperation }
