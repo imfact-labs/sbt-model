@@ -109,6 +109,8 @@ func handleSBTInGroup(hd *apic.Handlers, contract, id string) (interface{}, erro
 	switch sbt, err := digest.SBT(hd.Database(), contract, id); {
 	case err != nil:
 		return nil, err
+	case sbt.Status() == types.SBTStatusBurned:
+		return nil, util.ErrNotFound.Errorf("sbt burned")
 	default:
 		hal, err := buildSBTHal(hd, contract, *sbt)
 		if err != nil {
