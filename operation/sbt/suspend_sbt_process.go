@@ -112,7 +112,7 @@ func (p *SuspendSBTProcessor) PreProcess(ctx context.Context, op base.Operation,
 
 func (p *SuspendSBTProcessor) Process(_ context.Context, op base.Operation, get base.GetStateFunc) ([]base.StateMergeValue, base.OperationProcessReasonError, error) {
 	f := op.Fact().(SuspendSBTFact)
-	out := []base.StateMergeValue{}
+	sts := []base.StateMergeValue{}
 	for _, i := range f.items {
 		st, err := cstate.ExistsState(state.StateKeySBT(i.contract, i.sbtIdx), "sbt", get)
 		if err != nil {
@@ -133,9 +133,9 @@ func (p *SuspendSBTProcessor) Process(_ context.Context, op base.Operation, get 
 			), nil
 		}
 		suspended := types.NewSBT(s.ID(), types.SBTStatusSuspended, s.Issuer(), s.Owner(), s.SBTHash(), s.URI(), s.BurnAuth())
-		out = append(out, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(suspended)))
+		sts = append(sts, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(suspended)))
 	}
-	return out, nil, nil
+	return sts, nil, nil
 }
 
 func (p *SuspendSBTProcessor) Close() error { suspendSBTProcessorPool.Put(p); return nil }

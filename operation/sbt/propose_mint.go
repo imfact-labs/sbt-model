@@ -106,6 +106,7 @@ func (fact ProposeMintFact) DupKey() (map[ctypes.DuplicationKeyType][]string, er
 	r := make(map[types.DuplicationKeyType][]string)
 
 	dupSet := make(map[string]struct{}, len(fact.items))
+	dupSetB := make(map[string]struct{}, len(fact.items))
 	for _, item := range fact.items {
 		_, found := dupSet[item.contract.String()]
 		if !found {
@@ -114,6 +115,15 @@ func (fact ProposeMintFact) DupKey() (map[ctypes.DuplicationKeyType][]string, er
 				item.contract.String(),
 			)
 			dupSet[item.contract.String()] = struct{}{}
+		}
+		key := item.receiver.String()
+		_, found = dupSetB[key]
+		if !found {
+			r[extras.DuplicationKeyTypeNewAddress] = append(
+				r[extras.DuplicationKeyTypeNewAddress],
+				key,
+			)
+			dupSetB[key] = struct{}{}
 		}
 	}
 	return r, nil

@@ -193,6 +193,18 @@ func (fact RegisterModelFact) InActiveContractOwnerHandlerOnly() [][2]base.Addre
 func (fact RegisterModelFact) DupKey() (map[ctypes.DuplicationKeyType][]string, error) {
 	r := make(map[ctypes.DuplicationKeyType][]string)
 	r[extras.DuplicationKeyTypeContractStatus] = []string{fact.contract.String()}
+	dupSet := make(map[string]struct{}, len(fact.minterWhitelist))
+	for _, wh := range fact.minterWhitelist {
+		key := wh.String()
+		_, found := dupSet[key]
+		if !found {
+			r[extras.DuplicationKeyTypeNewAddress] = append(
+				r[extras.DuplicationKeyTypeNewAddress],
+				key,
+			)
+			dupSet[key] = struct{}{}
+		}
+	}
 
 	return r, nil
 }

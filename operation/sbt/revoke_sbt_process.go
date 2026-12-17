@@ -112,7 +112,7 @@ func (p *RevokeSBTProcessor) PreProcess(ctx context.Context, op base.Operation, 
 
 func (p *RevokeSBTProcessor) Process(_ context.Context, op base.Operation, get base.GetStateFunc) ([]base.StateMergeValue, base.OperationProcessReasonError, error) {
 	f := op.Fact().(RevokeSBTFact)
-	out := []base.StateMergeValue{}
+	sts := []base.StateMergeValue{}
 	for _, i := range f.items {
 		st, err := cstate.ExistsState(state.StateKeySBT(i.contract, i.sbtIdx), "sbt", get)
 		if err != nil {
@@ -133,9 +133,9 @@ func (p *RevokeSBTProcessor) Process(_ context.Context, op base.Operation, get b
 			), nil
 		}
 		revoked := types.NewSBT(s.ID(), types.SBTStatusRevoked, s.Issuer(), s.Owner(), s.SBTHash(), s.URI(), s.BurnAuth())
-		out = append(out, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(revoked)))
+		sts = append(sts, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(revoked)))
 	}
-	return out, nil, nil
+	return sts, nil, nil
 }
 
 func (p *RevokeSBTProcessor) Close() error { revokeSBTProcessorPool.Put(p); return nil }

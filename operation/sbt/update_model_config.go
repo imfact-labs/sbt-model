@@ -183,7 +183,18 @@ func (fact UpdateModelConfigFact) ActiveContractOwnerHandlerOnly() [][2]base.Add
 func (fact UpdateModelConfigFact) DupKey() (map[ctypes.DuplicationKeyType][]string, error) {
 	r := make(map[ctypes.DuplicationKeyType][]string)
 	r[extras.DuplicationKeyTypeContractStatus] = []string{fact.contract.String()}
-
+	dupSet := make(map[string]struct{}, len(fact.whitelist))
+	for _, wh := range fact.whitelist {
+		key := wh.String()
+		_, found := dupSet[key]
+		if !found {
+			r[extras.DuplicationKeyTypeNewAddress] = append(
+				r[extras.DuplicationKeyTypeNewAddress],
+				key,
+			)
+			dupSet[key] = struct{}{}
+		}
+	}
 	return r, nil
 }
 

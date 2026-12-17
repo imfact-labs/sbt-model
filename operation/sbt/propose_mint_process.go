@@ -175,9 +175,16 @@ func (opp *ProposeMintProcessor) Process(
 	[]base.StateMergeValue, base.OperationProcessReasonError, error) {
 	f := op.Fact().(ProposeMintFact)
 	next := map[string]uint64{}
-	out := []base.StateMergeValue{}
+	sts := []base.StateMergeValue{}
 
 	for _, item := range f.items {
+		smv, err := cstate.CreateNotExistAccount(item.Receiver(), get)
+		if err != nil {
+			return nil, base.NewBaseOperationProcessReasonError("failed to create receiver account: %w", err), nil
+		} else if smv != nil {
+			sts = append(sts, smv)
+		}
+
 		k := state.SBTStateKey(item.Contract(), state.LastMintProposalIDXKey)
 		id, ok := next[k]
 
@@ -195,15 +202,15 @@ func (opp *ProposeMintProcessor) Process(
 
 		proposal := types.NewMintProposal(
 			id, f.Sender(), item.Receiver(), item.SBTHash(), item.URI(), item.BurnAuth(), types.ProposalStatusPending)
-		out = append(out, cstate.NewStateMergeValue(state.StateKeyMintProposal(item.Contract(), id), state.NewMintProposalStateValue(proposal)))
+		sts = append(sts, cstate.NewStateMergeValue(state.StateKeyMintProposal(item.Contract(), id), state.NewMintProposalStateValue(proposal)))
 		next[k]++
 	}
 
 	for k, id := range next {
-		out = append(out, cstate.NewStateMergeValue(k, state.NewLastMintProposalIndexStateValue(id)))
+		sts = append(sts, cstate.NewStateMergeValue(k, state.NewLastMintProposalIndexStateValue(id)))
 	}
 
-	return out, nil, nil
+	return sts, nil, nil
 }
 
 func (opp *ProposeMintProcessor) Close() error {

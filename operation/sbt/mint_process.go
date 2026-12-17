@@ -276,7 +276,6 @@ func (opp *MintProcessor) PreProcess(
 		ipc.sender = fact.Sender()
 		ipc.item = item
 		ipc.idx = idxes[item.contract.String()]
-		//ipc.box = nil
 
 		if err := ipc.PreProcess(ctx, op, getStateFunc); err != nil {
 			return nil, base.NewBaseOperationProcessReasonError(

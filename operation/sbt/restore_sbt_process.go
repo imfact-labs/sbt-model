@@ -112,7 +112,7 @@ func (p *RestoreSBTProcessor) PreProcess(ctx context.Context, op base.Operation,
 
 func (p *RestoreSBTProcessor) Process(_ context.Context, op base.Operation, get base.GetStateFunc) ([]base.StateMergeValue, base.OperationProcessReasonError, error) {
 	f := op.Fact().(RestoreSBTFact)
-	out := []base.StateMergeValue{}
+	sts := []base.StateMergeValue{}
 	for _, i := range f.items {
 		st, err := cstate.ExistsState(state.StateKeySBT(i.contract, i.sbtIdx), "sbt", get)
 		if err != nil {
@@ -133,9 +133,9 @@ func (p *RestoreSBTProcessor) Process(_ context.Context, op base.Operation, get 
 			), nil
 		}
 		restored := types.NewSBT(s.ID(), types.SBTStatusActive, s.Issuer(), s.Owner(), s.SBTHash(), s.URI(), s.BurnAuth())
-		out = append(out, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(restored)))
+		sts = append(sts, cstate.NewStateMergeValue(state.StateKeySBT(i.contract, i.sbtIdx), state.NewSBTStateValue(restored)))
 	}
-	return out, nil, nil
+	return sts, nil, nil
 }
 
 func (p *RestoreSBTProcessor) Close() error { restoreSBTProcessorPool.Put(p); return nil }
