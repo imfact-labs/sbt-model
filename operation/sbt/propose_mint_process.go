@@ -164,6 +164,17 @@ func (opp *ProposeMintProcessor) PreProcess(
 					Errorf("sender %v is neither the owner nor in the minter whitelist of contract account %v", f.Sender(), item.Contract()),
 			), nil
 		}
+		fpKey := state.StateKeySBTFingerprint(
+			item.Contract(), item.Receiver(), item.SBTHash(), item.URI(),
+		)
+		if found, _ := cstate.CheckNotExistsState(fpKey, getStateFunc); found {
+			return ctx, base.NewBaseOperationProcessReasonError(
+				"%v",
+				common.ErrMPreProcess.
+					Wrap(common.ErrMStateE).
+					Errorf("sbt fingerprint already exists in contract account %v", item.Contract()),
+			), nil
+		}
 
 	}
 
@@ -202,7 +213,14 @@ func (opp *ProposeMintProcessor) Process(
 
 		proposal := types.NewMintProposal(
 			id, f.Sender(), item.Receiver(), item.SBTHash(), item.URI(), item.BurnAuth(), types.ProposalStatusPending)
-		sts = append(sts, cstate.NewStateMergeValue(state.StateKeyMintProposal(item.Contract(), id), state.NewMintProposalStateValue(proposal)))
+		fpKey := state.StateKeySBTFingerprint(
+			item.Contract(), item.Receiver(), item.SBTHash(), item.URI(),
+		)
+		sts = append(
+			sts,
+			cstate.NewStateMergeValue(state.StateKeyMintProposal(item.Contract(), id), state.NewMintProposalStateValue(proposal)),
+			cstate.NewStateMergeValue(fpKey, state.NewSBTFingerprintStateValue(true)),
+		)
 		next[k]++
 	}
 

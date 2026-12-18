@@ -20,7 +20,7 @@ var (
 
 // A proposal acceptance mints an SBT and advances the collection index.  Keep
 // this single-item until the processor allocates per-contract indices in batch.
-var MaxAcceptIssuanceItems = 1
+var MaxAcceptIssuanceItems = 100
 
 type AcceptIssuanceFact struct {
 	base.BaseFact

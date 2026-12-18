@@ -36,6 +36,7 @@ var AddedHinters = []encoder.DecodeDetail{
 	{Hint: state.MintProposalStateValueHint, Instance: state.MintProposalStateValue{}},
 	{Hint: state.SBTStateValueHint, Instance: state.SBTStateValue{}},
 	{Hint: state.CollectionStateValueHint, Instance: state.CollectionStateValue{}},
+	{Hint: state.SBTFingerprintStateValueHint, Instance: state.SBTFingerprintStateValue{}},
 }
 
 var AddedSupportedHinters = []encoder.DecodeDetail{

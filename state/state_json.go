@@ -154,3 +154,23 @@ func (s *SBTStateValue) DecodeJSON(b []byte, enc encoder.Encoder) error {
 
 	return nil
 }
+
+func (s SBTFingerprintStateValue) MarshalJSON() ([]byte, error) {
+	return util.MarshalJSON(struct {
+		hint.BaseHinter
+		Exists bool `json:"exists"`
+	}{s.BaseHinter, s.exists})
+}
+
+func (s *SBTFingerprintStateValue) DecodeJSON(b []byte, enc encoder.Encoder) error {
+	var u struct {
+		Hint   hint.Hint `json:"_hint"`
+		Exists bool      `json:"exists"`
+	}
+	if err := enc.Unmarshal(b, &u); err != nil {
+		return err
+	}
+	s.BaseHinter = hint.NewBaseHinter(u.Hint)
+	s.exists = u.Exists
+	return nil
+}

@@ -6,6 +6,9 @@ import (
 	"strings"
 
 	"github.com/imfact-labs/mitum2/base"
+	"github.com/imfact-labs/mitum2/util"
+	"github.com/imfact-labs/mitum2/util/valuehash"
+	"github.com/imfact-labs/sbt-model/types"
 	"github.com/pkg/errors"
 )
 
@@ -19,6 +22,7 @@ const (
 	SBTKey
 	LastMintProposalIDXKey
 	MintProposalKey
+	SBTFingerprintKey
 )
 
 var (
@@ -28,6 +32,7 @@ var (
 	StateKeySBTSuffix                 = "sbt"
 	StateKeyLastMintProposalIDXSuffix = "lastmintproposalidx"
 	StateKeyMintProposalSuffix        = "mintproposal"
+	StateKeySBTFingerprintSuffix      = "fingerprint"
 )
 
 func StateKeySBTPrefix(addr base.Address) string {
@@ -60,6 +65,15 @@ func StateKeySBT(contract base.Address, id uint64) string {
 	return fmt.Sprintf("%s:%s:%s", StateKeySBTPrefix(contract), strconv.FormatUint(id, 10), StateKeySBTSuffix)
 }
 
+func StateKeySBTFingerprint(contract, receiver base.Address, hash types.SBTHash, uri types.URI) string {
+	digest := valuehash.NewSHA256(util.ConcatBytesSlice(
+		receiver.Bytes(),
+		hash.Bytes(),
+		uri.Bytes(),
+	)).String()
+	return fmt.Sprintf("%s:%s:%s", StateKeySBTPrefix(contract), digest, StateKeySBTFingerprintSuffix)
+}
+
 func ParseSBTStateKey(key string) (StateKey, error) {
 	if !strings.HasPrefix(key, SBTPrefix) {
 		return NilKey, errors.Errorf("invalid SBT State Key, %s", key)
@@ -75,6 +89,8 @@ func ParseSBTStateKey(key string) (StateKey, error) {
 		return LastIDXKey, nil
 	case strings.HasSuffix(key, StateKeyLastMintProposalIDXSuffix):
 		return LastMintProposalIDXKey, nil
+	case strings.HasSuffix(key, StateKeySBTFingerprintSuffix):
+		return SBTFingerprintKey, nil
 	default:
 		return NilKey, errors.Errorf("invalid SBT State Key, %s", key)
 	}

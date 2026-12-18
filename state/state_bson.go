@@ -157,3 +157,24 @@ func (s *SBTStateValue) DecodeBSON(b []byte, enc *bsonenc.Encoder) error {
 
 	return nil
 }
+
+func (s SBTFingerprintStateValue) MarshalBSON() ([]byte, error) {
+	return bsonenc.Marshal(bson.M{"_hint": s.Hint().String(), "exists": s.exists})
+}
+
+func (s *SBTFingerprintStateValue) DecodeBSON(b []byte, enc *bsonenc.Encoder) error {
+	var u struct {
+		Hint   string `bson:"_hint"`
+		Exists bool   `bson:"exists"`
+	}
+	if err := enc.Unmarshal(b, &u); err != nil {
+		return err
+	}
+	h, err := hint.ParseHint(u.Hint)
+	if err != nil {
+		return err
+	}
+	s.BaseHinter = hint.NewBaseHinter(h)
+	s.exists = u.Exists
+	return nil
+}

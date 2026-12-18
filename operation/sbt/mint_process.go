@@ -63,6 +63,15 @@ func (ipp *MintItemProcessor) PreProcess(
 				errors.Errorf("sbt idx %v already exists in contract account %v", ipp.idx, ipp.item.Contract())))
 	}
 
+	fpKey := state.StateKeySBTFingerprint(
+		ipp.item.Contract(), ipp.item.Receiver(), ipp.item.SBTHash(), ipp.item.URI(),
+	)
+	if found, _ := cstate.CheckNotExistsState(fpKey, getStateFunc); found {
+		return e.Wrap(
+			common.ErrStateE.Wrap(
+				errors.Errorf("sbt fingerprint already exists in contract account %v", ipp.item.Contract())))
+	}
+
 	return nil
 }
 
@@ -87,9 +96,13 @@ func (ipp *MintItemProcessor) Process(
 		return nil, errors.Errorf("invalid sbt, %v: %v", ipp.idx, err)
 	}
 
+	fpKey := state.StateKeySBTFingerprint(
+		ipp.item.Contract(), ipp.item.Receiver(), ipp.item.SBTHash(), ipp.item.URI(),
+	)
 	sts = append(
 		sts,
 		cstate.NewStateMergeValue(state.StateKeySBT(ipp.item.Contract(), ipp.idx), state.NewSBTStateValue(n)),
+		cstate.NewStateMergeValue(fpKey, state.NewSBTFingerprintStateValue(true)),
 	)
 
 	return sts, nil

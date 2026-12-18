@@ -212,3 +212,49 @@ func StateSBTValue(st base.State) (*types.SBT, error) {
 
 	return &ns.SBT, nil
 }
+
+var SBTFingerprintStateValueHint = hint.MustNewHint("mitum-sbt-fingerprint-state-value-v0.0.1")
+
+type SBTFingerprintStateValue struct {
+	hint.BaseHinter
+	exists bool
+}
+
+func NewSBTFingerprintStateValue(exists bool) SBTFingerprintStateValue {
+	return SBTFingerprintStateValue{
+		BaseHinter: hint.NewBaseHinter(SBTFingerprintStateValueHint),
+		exists:     exists,
+	}
+}
+
+func (fs SBTFingerprintStateValue) Hint() hint.Hint {
+	return fs.BaseHinter.Hint()
+}
+
+func (fs SBTFingerprintStateValue) IsValid([]byte) error {
+	e := util.ErrInvalid.Errorf("invalid SBTFingerprintStateValue")
+
+	if err := fs.BaseHinter.IsValid(SBTFingerprintStateValueHint.Type().Bytes()); err != nil {
+		return e.Wrap(err)
+	}
+
+	return nil
+}
+
+func (fs SBTFingerprintStateValue) HashBytes() []byte {
+	return util.BoolToBytes(fs.exists)
+}
+
+func StateSBTFingerprintValue(st base.State) (bool, error) {
+	v := st.Value()
+	if v == nil {
+		return false, util.ErrNotFound.Errorf("sbt fingerprint not found in State")
+	}
+
+	fs, ok := v.(SBTFingerprintStateValue)
+	if !ok {
+		return false, errors.Errorf("invalid sbt fingerprint value found, %T", v)
+	}
+
+	return fs.exists, nil
+}
