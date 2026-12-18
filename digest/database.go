@@ -18,10 +18,11 @@ import (
 )
 
 var (
-	DefaultColNameSBTCollection = "digest_sbtcollection"
-	DefaultColNameSBT           = "digest_sbt"
-	DefaultColNameSBTOperator   = "digest_sbtoperator"
-	DefaultColNameMintProposal  = "digest_sbt_mint_proposal"
+	DefaultColNameSBTCollection  = "digest_sbtcollection"
+	DefaultColNameSBT            = "digest_sbt"
+	DefaultColNameSBTOperator    = "digest_sbtoperator"
+	DefaultColNameMintProposal   = "digest_sbt_mint_proposal"
+	DefaultColNameSBTFingerprint = "digest_sbt_fingerprint"
 )
 
 const maxLimit int64 = 10
@@ -47,6 +48,35 @@ func MintProposal(st *cdigest.Database, contract, idx string) (*types.MintPropos
 		return nil, util.ErrNotFound.Errorf("mint proposal for contract account %v, idx %v", contract, idx)
 	}
 	return proposal, nil
+}
+
+func SBTFingerprint(st *cdigest.Database, contract, fingerprint string) (bool, error) {
+	filter := cutil.NewBSONFilter("contract", contract).Add("fingerprint", fingerprint)
+
+	var exists bool
+	var sta base.State
+	err := st.MongoClient().GetByFilter(
+		DefaultColNameSBTFingerprint,
+		filter.D(),
+		func(res *mongo.SingleResult) error {
+			var e error
+			sta, e = cdigest.LoadState(res.Decode, st.Encoders())
+			if e != nil {
+				return e
+			}
+			exists, e = state.StateSBTFingerprintValue(sta)
+			return e
+		},
+		options.FindOne().SetSort(cutil.NewBSONFilter("height", -1).D()),
+	)
+	if err != nil {
+		return false, util.ErrNotFound.Errorf("sbt fingerprint for contract account %v, fingerprint %v", contract, fingerprint)
+	}
+	if !exists {
+		return false, util.ErrNotFound.Errorf("sbt fingerprint for contract account %v, fingerprint %v", contract, fingerprint)
+	}
+
+	return true, nil
 }
 
 func SBTCollection(st *cdigest.Database, contract string) (*types.Design, error) {

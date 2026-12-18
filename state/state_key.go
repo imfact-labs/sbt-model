@@ -65,12 +65,16 @@ func StateKeySBT(contract base.Address, id uint64) string {
 	return fmt.Sprintf("%s:%s:%s", StateKeySBTPrefix(contract), strconv.FormatUint(id, 10), StateKeySBTSuffix)
 }
 
-func StateKeySBTFingerprint(contract, receiver base.Address, hash types.SBTHash, uri types.URI) string {
-	digest := valuehash.NewSHA256(util.ConcatBytesSlice(
+func SBTFingerprintDigest(receiver base.Address, hash types.SBTHash, uri types.URI) string {
+	return valuehash.NewSHA256(util.ConcatBytesSlice(
 		receiver.Bytes(),
 		hash.Bytes(),
 		uri.Bytes(),
 	)).String()
+}
+
+func StateKeySBTFingerprint(contract, receiver base.Address, hash types.SBTHash, uri types.URI) string {
+	digest := SBTFingerprintDigest(receiver, hash, uri)
 	return fmt.Sprintf("%s:%s:%s", StateKeySBTPrefix(contract), digest, StateKeySBTFingerprintSuffix)
 }
 

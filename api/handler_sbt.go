@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	apic "github.com/imfact-labs/currency-model/api"
@@ -10,6 +12,7 @@ import (
 	"github.com/imfact-labs/mitum2/base"
 	"github.com/imfact-labs/mitum2/util"
 	"github.com/imfact-labs/sbt-model/digest"
+	"github.com/imfact-labs/sbt-model/state"
 	"github.com/imfact-labs/sbt-model/types"
 	"github.com/pkg/errors"
 )
@@ -19,8 +22,9 @@ var (
 	HandlerPathSBT           = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}`
 	HandlerPathSBTHistory    = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}/history`
 	HandlerPathSBTs          = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbts`
-	HandlerPathSBTOwner      = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/owner/{owner:(?i)` + ctypes.REStringAddressString + `}/sbts`
-	HandlerPathMintProposal  = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/mintproposal/{mint_proposal_idx:[0-9]+}`
+	HandlerPathSBTOwner       = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/owner/{owner:(?i)` + ctypes.REStringAddressString + `}/sbts`
+	HandlerPathMintProposal   = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/mintproposal/{mint_proposal_idx:[0-9]+}`
+	HandlerPathSBTFingerprint = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/fingerprint`
 )
 
 func SetHandlers(hd *apic.Handlers) {
@@ -36,6 +40,8 @@ func SetHandlers(hd *apic.Handlers) {
 	_ = hd.SetHandler(HandlerPathSBTHistory, HandleSBTHistory, true, get, get).
 		Methods(http.MethodOptions, "GET")
 	_ = hd.SetHandler(HandlerPathMintProposal, HandleMintProposal, true, get, get).
+		Methods(http.MethodOptions, "GET")
+	_ = hd.SetHandler(HandlerPathSBTFingerprint, HandleSBTFingerprint, true, get, get).
 		Methods(http.MethodOptions, "GET")
 }
 
@@ -761,6 +767,145 @@ func buildSBTOwnerHal(
 			nil,
 		),
 	)
+
+	return hal, nil
+}
+
+type SBTFingerprintResponse struct {
+	Hint        string        `json:"_hint"`
+	Contract    string        `json:"contract"`
+	Receiver    string        `json:"receiver"`
+	Hash        types.SBTHash `json:"hash"`
+	URI         types.URI     `json:"uri"`
+	Fingerprint string        `json:"fingerprint"`
+	Exists      bool          `json:"exists"`
+}
+
+func HandleSBTFingerprint(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+
+	contract, err, status := apic.ParseRequest(w, r, "contract")
+	if err != nil {
+		apic.HTTP2ProblemWithError(w, err, status)
+		return
+	}
+
+	q := r.URL.Query()
+
+	receiverStr := apic.ParseStringQuery(q.Get("receiver"))
+	if len(receiverStr) < 1 {
+		apic.HTTP2ProblemWithError(w, errors.Errorf("receiver query parameter is missing"), http.StatusBadRequest)
+		return
+	}
+
+	receiverAddr, err := base.DecodeAddress(receiverStr, hd.Encoder())
+	if err != nil {
+		apic.HTTP2ProblemWithError(w, err, http.StatusBadRequest)
+		return
+	}
+	if err := receiverAddr.IsValid(nil); err != nil {
+		apic.HTTP2ProblemWithError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	if !q.Has("hash") {
+		apic.HTTP2ProblemWithError(w, errors.Errorf("hash query parameter is missing"), http.StatusBadRequest)
+		return
+	}
+	sbtHash := types.SBTHash(q.Get("hash"))
+	if err := sbtHash.IsValid(nil); err != nil {
+		apic.HTTP2ProblemWithError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	uriStr := q.Get("uri")
+	if len(strings.TrimSpace(uriStr)) < 1 {
+		apic.HTTP2ProblemWithError(w, errors.Errorf("uri query parameter is missing"), http.StatusBadRequest)
+		return
+	}
+	sbtURI := types.URI(uriStr)
+	if err := sbtURI.IsValid(nil); err != nil {
+		apic.HTTP2ProblemWithError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	fingerprint := state.SBTFingerprintDigest(receiverAddr, sbtHash, sbtURI)
+	cacheKey := apic.CacheKey(r.URL.Path, fingerprint)
+	if err := apic.LoadFromCache(hd.Cache(), cacheKey, w); err == nil {
+		return
+	}
+
+	if v, err, shared := hd.RG().Do(cacheKey, func() (interface{}, error) {
+		return handleSBTFingerprintInGroup(hd, contract, receiverAddr, sbtHash, sbtURI, fingerprint)
+	}); err != nil {
+		apic.HTTP2HandleError(w, err)
+	} else {
+		apic.HTTP2WriteHalBytes(hd.Encoder(), w, v.([]byte), http.StatusOK)
+		if !shared {
+			apic.HTTP2WriteCache(w, cacheKey, hd.ExpireShortLived())
+		}
+	}
+}
+
+func handleSBTFingerprintInGroup(
+	hd *apic.Handlers,
+	contract string,
+	receiver base.Address,
+	hash types.SBTHash,
+	uri types.URI,
+	fingerprint string,
+) (interface{}, error) {
+	exists, err := digest.SBTFingerprint(hd.Database(), contract, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+
+	hal, err := buildSBTFingerprintHal(hd, contract, receiver, hash, uri, fingerprint, exists)
+	if err != nil {
+		return nil, err
+	}
+
+	return hd.Encoder().Marshal(hal)
+}
+
+func buildSBTFingerprintHal(
+	hd *apic.Handlers,
+	contract string,
+	receiver base.Address,
+	hash types.SBTHash,
+	uri types.URI,
+	fingerprint string,
+	exists bool,
+) (apic.Hal, error) {
+	baseSelf, err := hd.CombineURL(HandlerPathSBTFingerprint, "contract", contract)
+	if err != nil {
+		return nil, err
+	}
+
+	qv := url.Values{}
+	qv.Set("receiver", receiver.String())
+	qv.Set("hash", hash.String())
+	qv.Set("uri", uri.String())
+	self := apic.AddQueryValue(baseSelf, qv.Encode())
+
+	var hal apic.Hal = apic.NewBaseHal(
+		SBTFingerprintResponse{
+			Hint:        state.SBTFingerprintStateValueHint.String(),
+			Contract:    contract,
+			Receiver:    receiver.String(),
+			Hash:        hash,
+			URI:         uri,
+			Fingerprint: fingerprint,
+			Exists:      exists,
+		},
+		apic.NewHalLink(self, nil),
+	)
+
+	h, err := hd.CombineURL(HandlerPathSBTCollection, "contract", contract)
+	if err != nil {
+		return nil, err
+	}
+	hal = hal.AddLink("collection", apic.NewHalLink(h, nil))
 
 	return hal, nil
 }

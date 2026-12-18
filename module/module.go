@@ -42,6 +42,7 @@ func (Module) Register(reg *modulekit.Registry) error {
 		modulekit.APIRoute{Path: modapi.HandlerPathSBTs, Methods: []string{"GET"}},
 		modulekit.APIRoute{Path: modapi.HandlerPathSBT, Methods: []string{"GET"}},
 		modulekit.APIRoute{Path: modapi.HandlerPathMintProposal, Methods: []string{"GET"}},
+		modulekit.APIRoute{Path: modapi.HandlerPathSBTFingerprint, Methods: []string{"GET"}},
 	); err != nil {
 		return err
 	}

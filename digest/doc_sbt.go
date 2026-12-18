@@ -168,3 +168,46 @@ func (doc SBTLastIndexDoc) MarshalBSON() ([]byte, error) {
 
 	return bsonenc.Marshal(m)
 }
+
+type SBTFingerprintDoc struct {
+	mongodbst.BaseDoc
+	st     base.State
+	exists bool
+}
+
+func NewSBTFingerprintDoc(st base.State, enc encoder.Encoder) (*SBTFingerprintDoc, error) {
+	exists, err := state.StateSBTFingerprintValue(st)
+	if err != nil {
+		return nil, err
+	}
+
+	b, err := mongodbst.NewBaseDoc(nil, st, enc)
+	if err != nil {
+		return nil, err
+	}
+
+	return &SBTFingerprintDoc{
+		BaseDoc: b,
+		st:      st,
+		exists:  exists,
+	}, nil
+}
+
+func (doc SBTFingerprintDoc) MarshalBSON() ([]byte, error) {
+	m, err := doc.BaseDoc.M()
+	if err != nil {
+		return nil, err
+	}
+
+	parsedKey, err := cstate.ParseStateKey(doc.st.Key(), state.SBTPrefix, 4)
+	if err != nil {
+		return nil, err
+	}
+
+	m["contract"] = parsedKey[1]
+	m["fingerprint"] = parsedKey[2]
+	m["exists"] = doc.exists
+	m["height"] = doc.st.Height()
+
+	return bsonenc.Marshal(m)
+}

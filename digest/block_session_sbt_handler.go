@@ -33,6 +33,12 @@ func PrepareSBTs(bs *cdigest.BlockSession, st base.State) (string, []mongo.Write
 			return "", nil, err
 		}
 		return DefaultColNameMintProposal, j, nil
+	case state.SBTFingerprintKey:
+		j, err := handleSBTFingerprintState(bs, st)
+		if err != nil {
+			return "", nil, err
+		}
+		return DefaultColNameSBTFingerprint, j, nil
 	}
 
 	return "", nil, nil
@@ -64,4 +70,12 @@ func handleSBTState(bs *cdigest.BlockSession, st base.State) ([]mongo.WriteModel
 			mongo.NewInsertOneModel().SetDocument(sbtDoc),
 		}, nil
 	}
+}
+
+func handleSBTFingerprintState(bs *cdigest.BlockSession, st base.State) ([]mongo.WriteModel, error) {
+	doc, err := NewSBTFingerprintDoc(st, bs.Database().Encoder())
+	if err != nil {
+		return nil, err
+	}
+	return []mongo.WriteModel{mongo.NewInsertOneModel().SetDocument(doc)}, nil
 }

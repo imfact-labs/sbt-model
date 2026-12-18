@@ -35,10 +35,23 @@ var sbtIndexModels = []mongo.IndexModel{
 	},
 }
 
+var sbtFingerprintIndexModels = []mongo.IndexModel{
+	{
+		Keys: bson.D{
+			bson.E{Key: "contract", Value: 1},
+			bson.E{Key: "fingerprint", Value: 1},
+			bson.E{Key: "height", Value: -1},
+		},
+		Options: options.Index().
+			SetName(cdigest.IndexPrefix + "sbt_fingerprint_contract_fingerprint_height"),
+	},
+}
+
 var DefaultIndexes = cdigest.DefaultIndexes
 
 func init() {
 	DefaultIndexes[DefaultColNameSBTCollection] = sbtCollectionIndexModels
 	DefaultIndexes[DefaultColNameSBT] = sbtIndexModels
 	DefaultIndexes[DefaultColNameMintProposal] = []mongo.IndexModel{{Keys: bson.D{{Key: "contract", Value: 1}, {Key: "mint_proposal_idx", Value: 1}, {Key: "height", Value: -1}}, Options: options.Index().SetName(cdigest.IndexPrefix + "mint_proposal_contract_idx_height")}}
+	DefaultIndexes[DefaultColNameSBTFingerprint] = sbtFingerprintIndexModels
 }
