@@ -251,7 +251,12 @@ func (opp *MintProcessor) PreProcess(
 			}
 
 			if !allowed {
-				return ctx, base.NewBaseOperationProcessReasonError("sender is not a minter"), nil
+				return ctx, base.NewBaseOperationProcessReasonError(
+					"%v",
+					common.ErrMPreProcess.
+						Wrap(common.ErrMAccountNAth).
+						Errorf("sender %v is neither the owner nor in the minter whitelist of contract account %v", fact.Sender(), item.Contract()),
+				), nil
 			}
 
 			st, err = cstate.ExistsState(state.SBTStateKey(item.contract, state.LastIDXKey), "collection index", getStateFunc)
