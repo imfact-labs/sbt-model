@@ -38,7 +38,6 @@ type MintItemProcessor struct {
 	sender base.Address
 	item   MintItem
 	idx    uint64
-	ns     map[string]base.StateMergeValue
 }
 
 func (ipp *MintItemProcessor) PreProcess(
@@ -113,7 +112,6 @@ func (ipp *MintItemProcessor) Close() {
 	ipp.sender = nil
 	ipp.item = MintItem{}
 	ipp.idx = 0
-	ipp.ns = nil
 
 	mintItemProcessorPool.Put(ipp)
 }
@@ -342,8 +340,6 @@ func (opp *MintProcessor) Process( // nolint:dupl
 	}
 
 	var sts []base.StateMergeValue // nolint:prealloc
-	nsts := map[string]base.StateMergeValue{}
-
 	ipcs := make([]*MintItemProcessor, len(fact.Items()))
 	for i, item := range fact.Items() {
 		idxKey := state.SBTStateKey(item.contract, state.LastIDXKey)
@@ -357,7 +353,6 @@ func (opp *MintProcessor) Process( // nolint:dupl
 		ipc.sender = fact.Sender()
 		ipc.item = item
 		ipc.idx = idxes[idxKey]
-		ipc.ns = nsts
 
 		s, err := ipc.Process(ctx, op, getStateFunc)
 		if err != nil {
@@ -380,10 +375,6 @@ func (opp *MintProcessor) Process( // nolint:dupl
 	for key, idx := range idxes {
 		iv := cstate.NewStateMergeValue(key, state.NewLastSBTIndexStateValue(idx))
 		sts = append(sts, iv)
-	}
-
-	for _, ns := range nsts {
-		sts = append(sts, ns)
 	}
 
 	for _, ipc := range ipcs {

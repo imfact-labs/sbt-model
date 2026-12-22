@@ -36,6 +36,7 @@ type AcceptIssuanceItemProcessor struct {
 	h      util.Hash
 	sender base.Address
 	item   AcceptIssuanceItem
+	idx    uint64
 }
 
 func (ipp *AcceptIssuanceItemProcessor) PreProcess(
@@ -114,34 +115,22 @@ func (ipp *AcceptIssuanceItemProcessor) Process(
 		return nil, errors.Errorf("sender %v is not receiver of mint proposal %v in contract account %v", ipp.sender, sid, ipp.item.Contract())
 	}
 
-	idxState, err := cstate.ExistsState(state.SBTStateKey(ipp.item.Contract(), state.LastIDXKey), "sbt index", getStateFunc)
-	if err != nil {
-		return nil, errors.Errorf("sbt index not found: %v", err)
-	}
-	id, err := state.StateLastSBTIndexValue(idxState)
-	if err != nil {
-		return nil, err
-	}
-	n := types.NewSBT(id, types.SBTStatusActive, nv.Issuer(), nv.Receiver(), nv.SBTHash(), nv.URI(), nv.BurnAuth())
+	n := types.NewSBT(ipp.idx, types.SBTStatusActive, nv.Issuer(), nv.Receiver(), nv.SBTHash(), nv.URI(), nv.BurnAuth())
 
 	if err := n.IsValid(nil); err != nil {
 		return nil, errors.Errorf("invalid sbt, %v: %v", n.ID(), err)
 	}
 
+	fpKey := state.StateKeySBTFingerprint(
+		ipp.item.Contract(), nv.Receiver(), nv.SBTHash(), nv.URI(),
+	)
+
 	sts := []base.StateMergeValue{
 		cstate.NewStateMergeValue(state.StateKeySBT(ipp.item.Contract(), n.ID()), state.NewSBTStateValue(n)),
-		cstate.NewStateMergeValue(state.SBTStateKey(ipp.item.Contract(), state.LastIDXKey), state.NewLastSBTIndexStateValue(id+1)),
-		cstate.NewStateMergeValue(state.StateKeyMintProposal(ipp.item.Contract(), sid), state.NewMintProposalStateValue(types.NewMintProposal(nv.ID(), nv.Issuer(), nv.Receiver(), nv.SBTHash(), nv.URI(), nv.BurnAuth(), types.ProposalStatusAccepted))),
+		cstate.NewStateMergeValue(state.StateKeyMintProposal(ipp.item.Contract(), sid), state.NewMintProposalStateValue(
+			types.NewMintProposal(nv.ID(), nv.Issuer(), nv.Receiver(), nv.SBTHash(), nv.URI(), nv.BurnAuth(), types.ProposalStatusAccepted))),
+		cstate.NewStateMergeValue(fpKey, state.NewSBTFingerprintStateValue(true)),
 	}
-	collectionState, err := cstate.ExistsState(state.SBTStateKey(ipp.item.Contract(), state.CollectionKey), "collection", getStateFunc)
-	if err != nil {
-		return nil, errors.Errorf("collection not found: %v", err)
-	}
-	design, err := state.StateCollectionValue(collectionState)
-	if err != nil {
-		return nil, err
-	}
-	sts = append(sts, cstate.NewStateMergeValue(state.SBTStateKey(ipp.item.Contract(), state.CollectionKey), state.NewCollectionStateValue(types.NewDesign(design.Contract(), design.Creator(), design.Active(), design.Count()+1, design.Policy()))))
 
 	return sts, nil
 }
@@ -150,6 +139,8 @@ func (ipp *AcceptIssuanceItemProcessor) Close() {
 	ipp.h = nil
 	ipp.sender = nil
 	ipp.item = AcceptIssuanceItem{}
+	ipp.idx = 0
+
 	AcceptIssuanceItemProcessorPool.Put(ipp)
 }
 
@@ -236,9 +227,40 @@ func (opp *AcceptIssuanceProcessor) Process( // nolint:dupl
 	e := util.StringError("failed to process AcceptIssuance")
 
 	fact, _ := op.Fact().(AcceptIssuanceFact)
-	var sts []base.StateMergeValue
+	idxes := map[string]uint64{}
+	designs := map[string]types.Design{}
 
-	for _, item := range fact.Items() {
+	for _, item := range fact.items {
+		idxKey := state.SBTStateKey(item.contract, state.LastIDXKey)
+		if _, found := idxes[idxKey]; !found {
+			st, err := cstate.ExistsState(idxKey, "collection index", getStateFunc)
+			if err != nil {
+				return nil, base.NewBaseOperationProcessReasonError("collection last index state not found, %v: %w", item.contract, err), nil
+			}
+
+			sbtID, err := state.StateLastSBTIndexValue(st)
+			if err != nil {
+				return nil, base.NewBaseOperationProcessReasonError("collection last index value not found, %v: %w", item.contract, err), nil
+			}
+
+			idxes[idxKey] = sbtID
+		}
+
+		if d, found := designs[item.contract.String()]; !found {
+			st, _ := cstate.ExistsState(state.SBTStateKey(item.contract, state.CollectionKey), "design", getStateFunc)
+			design, _ := state.StateCollectionValue(st)
+			de := types.NewDesign(design.Contract(), design.Creator(), design.Active(), design.Count()+1, design.Policy())
+			designs[item.contract.String()] = de
+		} else {
+			de := types.NewDesign(d.Contract(), d.Creator(), d.Active(), d.Count()+1, d.Policy())
+			designs[item.contract.String()] = de
+		}
+	}
+
+	var sts []base.StateMergeValue
+	ipcs := make([]*AcceptIssuanceItemProcessor, len(fact.Items()))
+	for i, item := range fact.Items() {
+		idxKey := state.SBTStateKey(item.contract, state.LastIDXKey)
 		ip := AcceptIssuanceItemProcessorPool.Get()
 		ipc, ok := ip.(*AcceptIssuanceItemProcessor)
 		if !ok {
@@ -248,6 +270,7 @@ func (opp *AcceptIssuanceProcessor) Process( // nolint:dupl
 		ipc.h = op.Hash()
 		ipc.sender = fact.Sender()
 		ipc.item = item
+		ipc.idx = idxes[idxKey]
 
 		s, err := ipc.Process(ctx, op, getStateFunc)
 		if err != nil {
@@ -255,8 +278,29 @@ func (opp *AcceptIssuanceProcessor) Process( // nolint:dupl
 		}
 		sts = append(sts, s...)
 
+		idxes[idxKey] += 1
+		ipcs[i] = ipc
+	}
+
+	for _, design := range designs {
+		sts = append(
+			sts,
+			cstate.NewStateMergeValue(
+				state.SBTStateKey(design.Contract(), state.CollectionKey),
+				state.NewCollectionStateValue(design)),
+		)
+	}
+
+	for key, idx := range idxes {
+		iv := cstate.NewStateMergeValue(key, state.NewLastSBTIndexStateValue(idx))
+		sts = append(sts, iv)
+	}
+
+	for _, ipc := range ipcs {
 		ipc.Close()
 	}
+
+	idxes = nil
 
 	return sts, nil, nil
 }

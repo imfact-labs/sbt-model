@@ -67,9 +67,9 @@ func StateKeySBT(contract base.Address, id uint64) string {
 
 func SBTFingerprintDigest(receiver base.Address, hash types.SBTHash, uri types.URI) string {
 	return valuehash.NewSHA256(util.ConcatBytesSlice(
-		receiver.Bytes(),
-		hash.Bytes(),
-		uri.Bytes(),
+		lengthPrefixed(receiver.Bytes()),
+		lengthPrefixed(hash.Bytes()),
+		lengthPrefixed(uri.Bytes()),
 	)).String()
 }
 
@@ -98,4 +98,8 @@ func ParseSBTStateKey(key string) (StateKey, error) {
 	default:
 		return NilKey, errors.Errorf("invalid SBT State Key, %s", key)
 	}
+}
+
+func lengthPrefixed(b []byte) []byte {
+	return append(util.Uint64ToBytes(uint64(len(b))), b...)
 }
