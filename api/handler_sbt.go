@@ -18,10 +18,10 @@ import (
 )
 
 var (
-	HandlerPathSBTCollection = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}`
-	HandlerPathSBT           = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}`
-	HandlerPathSBTHistory    = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}/history`
-	HandlerPathSBTs          = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbts`
+	HandlerPathSBTCollection  = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}`
+	HandlerPathSBT            = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}`
+	HandlerPathSBTHistory     = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbtidx/{sbt_idx:[0-9]+}/history`
+	HandlerPathSBTs           = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/sbts`
 	HandlerPathSBTOwner       = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/owner/{owner:(?i)` + ctypes.REStringAddressString + `}/sbts`
 	HandlerPathMintProposal   = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/mintproposal/{mint_proposal_idx:[0-9]+}`
 	HandlerPathSBTFingerprint = `/sbt/{contract:(?i)` + ctypes.REStringAddressString + `}/fingerprint`
@@ -778,7 +778,6 @@ type SBTFingerprintResponse struct {
 	Hash        types.SBTHash `json:"hash"`
 	URI         types.URI     `json:"uri"`
 	Fingerprint string        `json:"fingerprint"`
-	Exists      bool          `json:"exists"`
 }
 
 func HandleSBTFingerprint(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
@@ -855,12 +854,12 @@ func handleSBTFingerprintInGroup(
 	uri types.URI,
 	fingerprint string,
 ) (interface{}, error) {
-	exists, err := digest.SBTFingerprint(hd.Database(), contract, fingerprint)
+	_, err := digest.SBTFingerprint(hd.Database(), contract, fingerprint)
 	if err != nil {
 		return nil, err
 	}
 
-	hal, err := buildSBTFingerprintHal(hd, contract, receiver, hash, uri, fingerprint, exists)
+	hal, err := buildSBTFingerprintHal(hd, contract, receiver, hash, uri, fingerprint)
 	if err != nil {
 		return nil, err
 	}
@@ -875,7 +874,6 @@ func buildSBTFingerprintHal(
 	hash types.SBTHash,
 	uri types.URI,
 	fingerprint string,
-	exists bool,
 ) (apic.Hal, error) {
 	baseSelf, err := hd.CombineURL(HandlerPathSBTFingerprint, "contract", contract)
 	if err != nil {
@@ -896,7 +894,6 @@ func buildSBTFingerprintHal(
 			Hash:        hash,
 			URI:         uri,
 			Fingerprint: fingerprint,
-			Exists:      exists,
 		},
 		apic.NewHalLink(self, nil),
 	)
