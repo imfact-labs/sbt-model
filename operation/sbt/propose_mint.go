@@ -1,8 +1,6 @@
 package sbt
 
 import (
-	"fmt"
-
 	"github.com/imfact-labs/currency-model/common"
 	"github.com/imfact-labs/currency-model/operation/extras"
 	"github.com/imfact-labs/currency-model/types"
@@ -37,13 +35,14 @@ func (fact ProposeMintFact) IsValid(b []byte) error {
 	if len(fact.items) < 1 || len(fact.items) > MaxMintItems {
 		return common.ErrFactInvalid.Errorf("invalid propose-mint item count, %d", len(fact.items))
 	}
-	founds := map[string]struct{}{}
+
+	type Key struct{ contract, receiver, hash, uri string }
+	founds := map[Key]struct{}{}
 	for _, i := range fact.items {
 		if err := i.IsValid(nil); err != nil {
 			return common.ErrFactInvalid.Wrap(err)
 		}
-		k := fmt.Sprintf("%s:%s:%s:%s",
-			i.contract.String(), i.receiver.String(), i.hash.String(), i.uri.String())
+		k := Key{i.contract.String(), i.receiver.String(), i.hash.String(), i.uri.String()}
 		if _, ok := founds[k]; ok {
 			return common.ErrFactInvalid.Errorf("duplicate propose-mint item, %s", k)
 		}
