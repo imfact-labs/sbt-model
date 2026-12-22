@@ -50,9 +50,8 @@ func HandleMintProposal(hd *apic.Handlers, w http.ResponseWriter, r *http.Reques
 	if err := apic.LoadFromCache(hd.Cache(), cachekey, w); err == nil {
 		return
 	}
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 	id, err, status := apic.ParseRequest(w, r, "mint_proposal_idx")
@@ -61,11 +60,11 @@ func HandleMintProposal(hd *apic.Handlers, w http.ResponseWriter, r *http.Reques
 		return
 	}
 	v, err, shared := hd.RG().Do(cachekey, func() (interface{}, error) {
-		p, e := digest.MintProposal(hd.Database(), contract, id)
+		p, e := digest.MintProposal(hd.Database(), contract.String(), id)
 		if e != nil {
 			return nil, e
 		}
-		h, e := hd.CombineURL(HandlerPathMintProposal, "contract", contract, "mint_proposal_idx", strconv.FormatUint(p.ID(), 10))
+		h, e := hd.CombineURL(HandlerPathMintProposal, "contract", contract.String(), "mint_proposal_idx", strconv.FormatUint(p.ID(), 10))
 		if e != nil {
 			return nil, e
 		}
@@ -87,9 +86,8 @@ func HandleSBT(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 
@@ -100,7 +98,7 @@ func HandleSBT(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
 	}
 
 	if v, err, shared := hd.RG().Do(cachekey, func() (interface{}, error) {
-		return handleSBTInGroup(hd, contract, id)
+		return handleSBTInGroup(hd, contract.String(), id)
 	}); err != nil {
 		apic.HTTP2HandleError(w, err)
 	} else {
@@ -196,15 +194,13 @@ func HandleSBTCollection(hd *apic.Handlers, w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
-
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 
 	if v, err, shared := hd.RG().Do(cachekey, func() (interface{}, error) {
-		return handleSBTCollectionInGroup(hd, contract)
+		return handleSBTCollectionInGroup(hd, contract.String())
 	}); err != nil {
 		apic.HTTP2HandleError(w, err)
 	} else {
@@ -303,15 +299,13 @@ func HandleSBTs(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
 		apic.StringBoolQuery("reverse", reverse),
 	)
 
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
-
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 
 	v, err, shared := hd.RG().Do(cachekey, func() (interface{}, error) {
-		i, filled, err := handleSBTsInGroup(hd, contract, facthash, offset, reverse, limit)
+		i, filled, err := handleSBTsInGroup(hd, contract.String(), facthash, offset, reverse, limit)
 
 		return []interface{}{i, filled}, err
 	})
@@ -456,9 +450,8 @@ func HandleSBTHistory(hd *apic.Handlers, w http.ResponseWriter, r *http.Request)
 		apic.StringBoolQuery("reverse", reverse),
 	)
 
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 
@@ -469,13 +462,13 @@ func HandleSBTHistory(hd *apic.Handlers, w http.ResponseWriter, r *http.Request)
 	}
 
 	v, err, shared := hd.RG().Do(cacheKey, func() (interface{}, error) {
-		i, filled, err := handleSBTHistoryInGroup(hd, contract, sbtIdx, offset, reverse, limit)
+		i, filled, err := handleSBTHistoryInGroup(hd, contract.String(), sbtIdx, offset, reverse, limit)
 
 		return []interface{}{i, filled}, err
 	})
 
 	if err != nil {
-		hd.Log().Err(err).Str("contract", contract).Str("sbt_idx", sbtIdx).Msg("failed to get sbt history")
+		hd.Log().Err(err).Str("contract", contract.String()).Str("sbt_idx", sbtIdx).Msg("failed to get sbt history")
 		apic.HTTP2HandleError(w, err)
 
 		return
@@ -623,26 +616,24 @@ func HandleSBTOwner(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
 		apic.StringBoolQuery("reverse", reverse),
 	)
 
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 
-	owner, err, status := apic.ParseRequest(w, r, "owner")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
+	owner, ok := apic.ParseAddress(hd, w, r, "owner")
+	if !ok {
 		return
 	}
 
 	v, err, shared := hd.RG().Do(cacheKey, func() (interface{}, error) {
-		i, filled, err := handleSBTOwnerInGroup(hd, contract, owner, offset, reverse, limit)
+		i, filled, err := handleSBTOwnerInGroup(hd, contract.String(), owner.String(), offset, reverse, limit)
 
 		return []interface{}{i, filled}, err
 	})
 
 	if err != nil {
-		hd.Log().Err(err).Str("contract", contract).Str("owner", owner).Msg("failed to get sbts by owner")
+		hd.Log().Err(err).Str("contract", contract.String()).Str("owner", owner.String()).Msg("failed to get sbts by owner")
 		apic.HTTP2HandleError(w, err)
 
 		return
@@ -783,9 +774,8 @@ type SBTFingerprintResponse struct {
 func HandleSBTFingerprint(hd *apic.Handlers, w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
-	contract, err, status := apic.ParseRequest(w, r, "contract")
-	if err != nil {
-		apic.HTTP2ProblemWithError(w, err, status)
+	contract, ok := apic.ParseAddress(hd, w, r, "contract")
+	if !ok {
 		return
 	}
 
@@ -835,7 +825,7 @@ func HandleSBTFingerprint(hd *apic.Handlers, w http.ResponseWriter, r *http.Requ
 	}
 
 	if v, err, shared := hd.RG().Do(cacheKey, func() (interface{}, error) {
-		return handleSBTFingerprintInGroup(hd, contract, receiverAddr, sbtHash, sbtURI, fingerprint)
+		return handleSBTFingerprintInGroup(hd, contract.String(), receiverAddr, sbtHash, sbtURI, fingerprint)
 	}); err != nil {
 		apic.HTTP2HandleError(w, err)
 	} else {

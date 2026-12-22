@@ -6,7 +6,7 @@ toolchain go1.24.9
 
 require (
 	github.com/alecthomas/kong v1.12.1
-	github.com/imfact-labs/currency-model v0.0.10-0.20261204055712-2b5323d6e955
+	github.com/imfact-labs/currency-model v0.0.10-0.20261222095413-241221f906df
 	github.com/imfact-labs/mitum2 v0.0.0-20261204055103-ecbf6a0c2998
 	github.com/pkg/errors v0.9.1
 	github.com/rs/zerolog v1.34.0

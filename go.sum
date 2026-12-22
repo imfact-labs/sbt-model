@@ -187,8 +187,8 @@ github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSo
 github.com/holiman/uint256 v1.3.1 h1:JfTzmih28bittyHM8z360dCjIA9dbPIBlcTI6lmctQs=
 github.com/holiman/uint256 v1.3.1/go.mod h1:EOMSn4q6Nyt9P6efbI3bueV4e1b3dGlUCXeiRV4ng7E=
 github.com/hpcloud/tail v1.0.0/go.mod h1:ab1qPbhIpdTxEkNHXyeSf5vhxWSCs/tWer42PpOxQnU=
-github.com/imfact-labs/currency-model v0.0.10-0.20261204055712-2b5323d6e955 h1:FKL+TJjt7DHEDmvPxACdMwwkQ+pPlWXYzE50Xr8Q4uY=
-github.com/imfact-labs/currency-model v0.0.10-0.20261204055712-2b5323d6e955/go.mod h1:8n5yLSRn7vCCOrMoeLiCccskvaUPuXTt96ZrM4TZARY=
+github.com/imfact-labs/currency-model v0.0.10-0.20261222095413-241221f906df h1:JPXLmTneJFR1RVNYw0Ah+MV/dl2QQ6DaDodDBeNL1dw=
+github.com/imfact-labs/currency-model v0.0.10-0.20261222095413-241221f906df/go.mod h1:8n5yLSRn7vCCOrMoeLiCccskvaUPuXTt96ZrM4TZARY=
 github.com/imfact-labs/mitum2 v0.0.0-20261204055103-ecbf6a0c2998 h1:I17Mbk6RNbC9eqYtPnSUPn6q0JKFGSgi/4fUyOT0QEE=
 github.com/imfact-labs/mitum2 v0.0.0-20261204055103-ecbf6a0c2998/go.mod h1:Zt95aGE1g+8VfQpyNVHjRJeuOunifK2uPtB87o4qrFc=
 github.com/jessevdk/go-flags v0.0.0-20141203071132-1679536dcc89/go.mod h1:4FA24M0QyGHXBuZZK/XkWh8h0e1EYbRYJSGM75WSRxI=
